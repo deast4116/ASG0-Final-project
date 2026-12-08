@@ -1,5 +1,18 @@
 """ Where main action logic will be kept"""
 
+def advance_enemy(enemy, game_state):
+    """Move an enemy one tile, or remove it and damage the server at the end of the path."""
+    current_index = game_state.path.index(enemy.path_position)
+    next_index = current_index + 1
+
+    if next_index >= len(game_state.path) - 1:
+        game_state.server_integrity -= 1
+        game_state.enemies.remove(enemy)
+        return
+
+    enemy.path_position = game_state.path[next_index]
+
+
 def calculate_distance(first_position, second_position):
     """Returns distance between two spots for enemy_is_in_range."""
     pass
