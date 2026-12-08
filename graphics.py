@@ -4,7 +4,7 @@ import pygame
 
 
 MARGIN = 24
-HUD_HEIGHT = 76
+HUD_HEIGHT = 94
 
 BACKGROUND = (0, 0, 0)
 GRID_LINE = (36, 36, 36)
@@ -23,10 +23,8 @@ def _tile_center(grid_position, left, top, tile_size):
     )
 
 
-def draw_game(screen, game_state):
-    """Draw the map, path, server, towers, enemies, and status text."""
-    screen_width, screen_height = screen.get_size()
-    game_map = game_state.map
+def _board_geometry(screen_size, game_map):
+    screen_width, screen_height = screen_size
     tile_size = max(
         1,
         min(
@@ -38,6 +36,30 @@ def draw_game(screen, game_state):
     board_height = tile_size * game_map.height
     left = (screen_width - board_width) // 2
     top = (screen_height - HUD_HEIGHT - board_height) // 2
+    return left, top, tile_size
+
+
+def grid_position_from_pixel(pixel_position, screen_size, game_map):
+    """Return the grid tile at a screen position, or None if it is outside the board."""
+    left, top, tile_size = _board_geometry(screen_size, game_map)
+    pixel_x, pixel_y = pixel_position
+    board_right = left + game_map.width * tile_size
+    board_bottom = top + game_map.height * tile_size
+
+    if not (left <= pixel_x < board_right and top <= pixel_y < board_bottom):
+        return None
+
+    return (
+        (pixel_x - left) // tile_size,
+        (pixel_y - top) // tile_size,
+    )
+
+
+def draw_game(screen, game_state):
+    """Draw the map, path, server, towers, enemies, and status text."""
+    screen_width, screen_height = screen.get_size()
+    game_map = game_state.map
+    left, top, tile_size = _board_geometry(screen.get_size(), game_map)
 
     screen.fill(BACKGROUND)
     for y in range(game_map.height):
@@ -97,4 +119,14 @@ def draw_game(screen, game_state):
         f"Enemies: {len(game_state.enemies)}     "
         f"Towers: {len(game_state.towers)}"
     )
-    screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 24))
+    instructions = (
+        "Tower selected: click an open tile to place (Esc cancels)"
+        if game_state.tower_selected
+        else "Press T to select a tower, then click an open tile"
+    )
+    instruction_font = pygame.font.Font(None, 22)
+    screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 12))
+    screen.blit(
+        instruction_font.render(instructions, True, TEXT_COLOR),
+        (MARGIN, hud_top + 53),
+    )

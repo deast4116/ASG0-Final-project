@@ -25,9 +25,8 @@ def calculate_distance(first_position, second_position):
 
 
 def can_place_tower(grid_position, buildable_tiles, occupied_tiles):
-    """Determines whether or not the player can buld a tower at the selected location
-    and rejects any attempts that conflict with an existing tower"""
-    pass
+    """Return whether a tile is buildable and not occupied by another tower."""
+    return grid_position in buildable_tiles and grid_position not in occupied_tiles
 
 
 def calculate_damage(tower, enemy):

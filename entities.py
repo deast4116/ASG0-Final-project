@@ -66,3 +66,4 @@ class GameState:
         self.towers = []
         self.server_integrity = server_integrity
         self.update_timer = 0
+        self.tower_selected = False

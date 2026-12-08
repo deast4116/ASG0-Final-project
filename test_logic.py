@@ -2,14 +2,17 @@
 import unittest
 import sys
 
+import pygame
+
 from Logic import (
     advance_enemy,
     apply_damage,
+    can_place_tower,
     calculate_distance,
     check_server_status,
     enemy_is_in_range,
 )
-from Main import create_game_state, update_game
+from Main import create_game_state, handle_input, update_game
 from entities import Enemy, GameState, Tower
 
 
@@ -28,6 +31,51 @@ class PassFailTestResult(unittest.TextTestResult):
 
 
 class LogicTests(unittest.TestCase):
+    def test_can_place_tower_rejects_non_buildable_or_occupied_tiles(self):
+        self.assertTrue(can_place_tower((0, 0), [(0, 0)], []))
+        self.assertFalse(can_place_tower((0, 1), [(0, 0)], []))
+        self.assertFalse(can_place_tower((0, 0), [(0, 0)], [(0, 0)]))
+
+    def test_player_can_select_and_place_tower(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+        select_event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)
+        place_event = pygame.event.Event(
+            pygame.MOUSEBUTTONDOWN,
+            button=1,
+            pos=(87, 59),
+        )
+
+        handle_input(select_event, game_state, screen)
+        handle_input(place_event, game_state, screen)
+
+        self.assertEqual(len(game_state.towers), 2)
+        self.assertEqual(game_state.towers[-1].grid_position, (0, 0))
+        self.assertFalse(game_state.tower_selected)
+
+    def test_player_cannot_place_tower_on_path_occupied_or_outside_map(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t),
+            game_state,
+            screen,
+        )
+
+        for position in ((87, 125), (153, 191), (10, 10)):
+            handle_input(
+                pygame.event.Event(
+                    pygame.MOUSEBUTTONDOWN,
+                    button=1,
+                    pos=position,
+                ),
+                game_state,
+                screen,
+            )
+
+        self.assertEqual(len(game_state.towers), 1)
+        self.assertTrue(game_state.tower_selected)
+
     def test_create_game_state_includes_map_path_enemies_and_towers(self):
         game_state = create_game_state()
 

@@ -4,15 +4,46 @@ import pygame
 from Logic import (
     advance_enemy,
     apply_damage,
+    can_place_tower,
     check_server_status,
     enemy_is_in_range,
 )
 from entities import Enemy, GameState, Tower, create_default_map
-from graphics import draw_game
+from graphics import draw_game, grid_position_from_pixel
 
-def handle_input(event, game_state):
-    """Handles when player selects and places a tower"""
-    pass
+
+def handle_input(event, game_state, screen):
+    """Select a tower with T and place it on an available map tile."""
+    if event.type == pygame.KEYDOWN:
+        if event.key == pygame.K_t:
+            game_state.tower_selected = True
+        elif event.key == pygame.K_ESCAPE:
+            game_state.tower_selected = False
+        return
+
+    if (
+        event.type != pygame.MOUSEBUTTONDOWN
+        or event.button != 1
+        or not game_state.tower_selected
+    ):
+        return
+
+    grid_position = grid_position_from_pixel(
+        event.pos,
+        screen.get_size(),
+        game_state.map,
+    )
+    if grid_position is None:
+        return
+
+    occupied_tiles = [tower.grid_position for tower in game_state.towers]
+    if can_place_tower(
+        grid_position,
+        game_state.map.buildable_tiles,
+        occupied_tiles,
+    ):
+        game_state.towers.append(Tower(grid_position, range=2, damage=2))
+        game_state.tower_selected = False
 
 
 def update_game(game_state, elapsed_time):
@@ -59,7 +90,7 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
             else:
-                handle_input(event, game_state)
+                handle_input(event, game_state, screen)
 
         if running:
             update_game(game_state, elapsed_time)
