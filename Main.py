@@ -7,7 +7,8 @@ from Logic import (
     check_server_status,
     enemy_is_in_range,
 )
-from entities import Enemy, GameMap, GameState, Tower, not_monkey_meadow
+from entities import Enemy, GameState, Tower, create_default_map
+from graphics import draw_game
 
 def handle_input(event, game_state):
     """Handles when player selects and places a tower"""
@@ -36,25 +37,17 @@ def update_game(game_state, elapsed_time):
 
 def create_game_state():
     """Create the starting map, enemy, tower, and server state."""
-    game_map = GameMap(
-        path=list(not_monkey_meadow),
-        buildable_tiles=[
-            (0, 0), (1, 0), (2, 0),
-            (0, 1), (1, 1), (2, 1),
-        ],
-        width=3,
-        height=3,
-    )
+    game_map = create_default_map()
     game_state = GameState(game_map)
     game_state.enemies.append(Enemy(game_state.path[0], health=4))
-    game_state.towers.append(Tower((0, 1), range=2, damage=2))
+    game_state.towers.append(Tower((1, 2), range=2, damage=2))
     return game_state
 
 
 def main():
     """Set up the game and run its main loop."""
     pygame.init()
-    pygame.display.set_mode((640, 480))
+    screen = pygame.display.set_mode((900, 740))
     pygame.display.set_caption("System Packet Defender")
     clock = pygame.time.Clock()
     game_state = create_game_state()
@@ -70,6 +63,8 @@ def main():
 
         if running:
             update_game(game_state, elapsed_time)
+            draw_game(screen, game_state)
+            pygame.display.flip()
 
     pygame.quit()
     return game_state

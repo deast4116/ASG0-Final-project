@@ -1,6 +1,16 @@
 """ Where data is stored"""
 
-not_monkey_meadow = [(0, 2), (1, 2), (2, 2)]
+GRID_WIDTH = 12
+GRID_HEIGHT = 9
+DEFAULT_PATH = [
+    (0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1),
+    (6, 2), (6, 3), (6, 4),
+    (5, 4), (4, 4), (3, 4), (2, 4),
+    (2, 5), (2, 6), (2, 7),
+    (3, 7), (4, 7), (5, 7), (6, 7), (7, 7), (8, 7),
+    (8, 6), (8, 5), (8, 4), (8, 3),
+    (9, 3), (10, 3), (11, 3),
+]
 
 
 class GameMap:
@@ -11,6 +21,19 @@ class GameMap:
         self.buildable_tiles = buildable_tiles
         self.width = width
         self.height = height
+
+
+def create_default_map():
+    """Create a tooooootally original map thats not monkey meadow from bloons tower defense"""
+    path = list(DEFAULT_PATH)
+    path_tiles = set(path)
+    buildable_tiles = [
+        (x, y)
+        for y in range(GRID_HEIGHT)
+        for x in range(GRID_WIDTH)
+        if (x, y) not in path_tiles
+    ]
+    return GameMap(path, buildable_tiles, GRID_WIDTH, GRID_HEIGHT)
 
 
 class Enemy:
@@ -35,7 +58,7 @@ class GameState:
 
     def __init__(self, game_map=None, server_integrity=100):
         if game_map is None:
-            game_map = GameMap(list(not_monkey_meadow), [], 3, 3)
+            game_map = create_default_map()
 
         self.map = game_map
         self.path = self.map.path
