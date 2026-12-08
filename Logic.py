@@ -42,9 +42,13 @@ def enemy_is_in_range(tower, enemy):
     return distance <= tower.range
 
 
-def apply_damage(enemy, damage):
-    """Apply damage to an enemy and flag if it has been defeated."""
-    pass
+def apply_damage(tower, enemy, game_state):
+    """Apply tower damage and remove dead enemies from the board."""
+    enemy.health -= tower.damage
+    if enemy.health <= 0:
+        game_state.enemies.remove(enemy)
+        return True
+    return False
 
 
 def check_server_status(server_integrity):
