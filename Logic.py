@@ -52,5 +52,8 @@ def apply_damage(tower, enemy, game_state):
 
 
 def check_server_status(server_integrity):
-    """Provides live health bar for main base or "server" """
-    pass
+    """Return whether the game is lost depending on server health."""
+    if server_integrity <= 0:
+        return True
+    else:
+        return False
