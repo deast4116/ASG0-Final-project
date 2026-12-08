@@ -3,6 +3,7 @@ import unittest
 import pygame
 
 from Main import create_game_state
+from entities import Enemy
 from graphics import draw_game, game_over_button_action
 
 
@@ -15,6 +16,28 @@ class GraphicsTests(unittest.TestCase):
         screen = pygame.Surface((900, 740))
 
         draw_game(screen, create_game_state())
+
+        self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_draw_game_renders_orange_triangle_enemy(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.enemies = [
+            Enemy(game_state.path[0], health=12, enemy_type="triangle")
+        ]
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_draw_game_renders_purple_spiked_enemy(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.enemies = [
+            Enemy(game_state.path[0], health=60, enemy_type="spiked")
+        ]
+
+        draw_game(screen, game_state)
 
         self.assertEqual(screen.get_size(), (900, 740))
 

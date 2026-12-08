@@ -39,9 +39,11 @@ def create_default_map():
 class Enemy:
     """Stores the current state of an individual enemy."""
     
-    def __init__(self, path_position, health):
+    def __init__(self, path_position, health, enemy_type="normal"):
         self.path_position = path_position
         self.health = health
+        self.enemy_type = enemy_type
+        self.movement_ticks = 0
 
 
 class Tower:

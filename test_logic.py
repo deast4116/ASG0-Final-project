@@ -1,6 +1,7 @@
 """ !!AI GENERATED TESTS!!"""
 import unittest
 import sys
+from unittest.mock import patch
 
 import pygame
 
@@ -130,12 +131,62 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(game_state.server_integrity, 3)
         self.assertEqual(game_state.bandwidth, 100)
         self.assertEqual(len(game_state.enemies), 1)
-        self.assertEqual(len(game_state.pending_enemies), 5)
-        self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 6)
+        self.assertEqual(len(game_state.pending_enemies), 19)
+        self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 20)
         self.assertEqual(len(game_state.towers), 1)
+        self.assertTrue(
+            all(position == game_state.path[0] for position in game_state.pending_enemies)
+        )
 
-    def test_update_game_runs_tower_attack_and_enemy_movement(self):
-        game_state = create_game_state()
+    def test_each_spawn_has_independent_triangle_chance_and_double_health(self):
+        with patch("Main.random.random", return_value=0.1):
+            game_state = create_game_state()
+        self.assertEqual(game_state.enemies[0].enemy_type, "triangle")
+        self.assertEqual(game_state.enemies[0].health, 12)
+
+        with patch("Main.random.random", side_effect=[0.9, 0.2]):
+            game_state = create_game_state()
+            update_game(game_state, 0.75)
+
+        self.assertEqual(game_state.enemies[0].enemy_type, "normal")
+        spawned_enemy = game_state.enemies[1]
+        self.assertEqual(spawned_enemy.enemy_type, "triangle")
+        self.assertEqual(spawned_enemy.health, 12)
+
+    def test_spiked_enemy_has_ten_times_health_and_one_in_ten_chance(self):
+        with patch("Main.random.random", return_value=0.099):
+            game_state = create_game_state()
+
+        enemy = game_state.enemies[0]
+        self.assertEqual(enemy.enemy_type, "spiked")
+        self.assertEqual(enemy.health, 60)
+
+    def test_last_enemy_spawned_is_always_spiked(self):
+        game_state = GameState()
+        game_state.pending_enemies = [game_state.path[0]]
+
+        with patch("Main.random.random", return_value=0.9) as random_roll:
+            update_game(game_state, 0.75)
+
+        enemy = game_state.enemies[0]
+        self.assertEqual(enemy.enemy_type, "spiked")
+        self.assertEqual(enemy.health, 60)
+        random_roll.assert_not_called()
+
+    def test_spiked_enemy_moves_at_half_speed(self):
+        game_state = GameState()
+        enemy = Enemy(game_state.path[0], health=60, enemy_type="spiked")
+        game_state.enemies.append(enemy)
+
+        update_game(game_state, 0.5)
+        self.assertEqual(enemy.path_position, game_state.path[0])
+
+        update_game(game_state, 0.5)
+        self.assertEqual(enemy.path_position, game_state.path[1])
+
+    def test_update_game_gradually_increases_enemy_density(self):
+        with patch("Main.random.random", return_value=0.9):
+            game_state = create_game_state()
         enemy = game_state.enemies[0]
 
         self.assertFalse(update_game(game_state, 0.25))
@@ -144,17 +195,37 @@ class LogicTests(unittest.TestCase):
         self.assertFalse(update_game(game_state, 0.25))
         self.assertEqual(enemy.health, 4)
         self.assertEqual(enemy.path_position, game_state.path[1])
+        self.assertEqual(len(game_state.enemies), 1)
+        self.assertEqual(len(game_state.pending_enemies), 19)
 
-        round_finished = False
-        for _ in range(12):
-            if update_game(game_state, 0.5):
-                round_finished = True
-                break
+        self.assertFalse(update_game(game_state, 0.25))
+        self.assertEqual(len(game_state.enemies), 2)
+        self.assertEqual(len(game_state.pending_enemies), 18)
 
-        self.assertTrue(round_finished)
-        self.assertEqual(game_state.enemies, [])
+        self.assertFalse(update_game(game_state, 0.72))
+        self.assertEqual(len(game_state.pending_enemies), 18)
+
+        self.assertFalse(update_game(game_state, 0.01))
+        self.assertEqual(len(game_state.enemies), 3)
+        self.assertEqual(len(game_state.pending_enemies), 17)
+
+    def test_tower_damages_one_target_per_attack_tick(self):
+        game_state = create_game_state()
+        first_enemy = Enemy(game_state.path[0], health=6)
+        second_enemy = Enemy(game_state.path[0], health=6)
+        game_state.enemies = [first_enemy, second_enemy]
+        game_state.pending_enemies = []
+
+        update_game(game_state, 0.5)
+
+        self.assertEqual(first_enemy.health, 4)
+        self.assertEqual(second_enemy.health, 6)
+
+    def test_empty_round_sets_win_state(self):
+        game_state = GameState()
+
+        self.assertTrue(update_game(game_state, 0))
         self.assertEqual(game_state.status, "won")
-        self.assertEqual(game_state.bandwidth, 160)
 
     def test_round_enemy_takes_three_tower_hits_to_defeat(self):
         game_state = GameState()

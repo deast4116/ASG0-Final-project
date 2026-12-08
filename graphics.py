@@ -1,5 +1,7 @@
 """Drawing helpers for the game screen."""
 
+from math import cos, pi, sin
+
 import pygame
 
 from Logic import TOWER_COST
@@ -13,6 +15,8 @@ GRID_LINE = (36, 36, 36)
 PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
 ENEMY_COLOR = (255, 60, 60)
+TRIANGLE_ENEMY_COLOR = (255, 165, 0)
+SPIKED_ENEMY_COLOR = (150, 65, 210)
 SERVER_COLOR = (60, 100, 255)
 TEXT_COLOR = (230, 230, 230)
 WIN_COLOR = (80, 220, 100)
@@ -148,7 +152,27 @@ def draw_game(screen, game_state):
         """ Got stuck and asked ai for help here"""
         center = _tile_center(enemy.path_position, left, top, tile_size)
         radius = max(5, int(tile_size * 0.2))
-        pygame.draw.circle(screen, ENEMY_COLOR, center, radius)
+        if enemy.enemy_type == "spiked":
+            points = []
+            for point_index in range(16):
+                angle = -pi / 2 + point_index * pi / 8
+                point_radius = radius if point_index % 2 == 0 else radius * 0.5
+                points.append(
+                    (
+                        round(center[0] + cos(angle) * point_radius),
+                        round(center[1] + sin(angle) * point_radius),
+                    )
+                )
+            pygame.draw.polygon(screen, SPIKED_ENEMY_COLOR, points)
+        elif enemy.enemy_type == "triangle":
+            points = [
+                (center[0], center[1] - radius),
+                (center[0] - radius, center[1] + radius),
+                (center[0] + radius, center[1] + radius),
+            ]
+            pygame.draw.polygon(screen, TRIANGLE_ENEMY_COLOR, points)
+        else:
+            pygame.draw.circle(screen, ENEMY_COLOR, center, radius)
 
     if game_state.status in ("won", "lost"):
         message = "ROUND WON" if game_state.status == "won" else "SERVER LOST"

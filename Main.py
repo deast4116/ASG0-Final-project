@@ -1,4 +1,6 @@
 """Main file"""
+import random
+
 import pygame
 
 from Logic import (
@@ -17,8 +19,47 @@ from graphics import (
 )
 
 MOVE_INTERVAL = 0.5
-SPAWN_INTERVAL = 1.0
-ROUND_ENEMY_COUNT = 6
+SPAWN_INTERVAL_START = 0.75
+SPAWN_INTERVAL_END = 0.35
+ROUND_ENEMY_COUNT = 20
+NORMAL_ENEMY_HEALTH = 6
+TRIANGLE_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 2
+TRIANGLE_ENEMY_CHANCE = 1 / 3
+SPIKED_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 10
+SPIKED_ENEMY_CHANCE = 1 / 10
+
+
+def _spawn_interval(game_state):
+    spawned_count = ROUND_ENEMY_COUNT - len(game_state.pending_enemies)
+    progress = (spawned_count - 1) / (ROUND_ENEMY_COUNT - 2)
+    return SPAWN_INTERVAL_START + (
+        SPAWN_INTERVAL_END - SPAWN_INTERVAL_START
+    ) * progress
+
+
+def _create_enemy(path_position, is_final=False):
+    if is_final:
+        return Enemy(
+            path_position,
+            health=SPIKED_ENEMY_HEALTH,
+            enemy_type="spiked",
+        )
+
+    roll = random.random()
+    if roll < SPIKED_ENEMY_CHANCE:
+        return Enemy(
+            path_position,
+            health=SPIKED_ENEMY_HEALTH,
+            enemy_type="spiked",
+        )
+    if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE:
+        return Enemy(
+            path_position,
+            health=TRIANGLE_ENEMY_HEALTH,
+            enemy_type="triangle",
+        )
+    return Enemy(path_position, health=NORMAL_ENEMY_HEALTH)
+
 
 def handle_input(event, game_state, screen):
     """Select a tower with T and place it on an available map tile."""
@@ -69,24 +110,42 @@ def update_game(game_state, elapsed_time):
         game_state.status = "lost"
         return True
 
+    game_state.spawn_timer += elapsed_time
+    while (
+        game_state.pending_enemies
+        and game_state.spawn_timer >= _spawn_interval(game_state)
+    ):
+        spawn_interval = _spawn_interval(game_state)
+        is_final_enemy = len(game_state.pending_enemies) == 1
+        spawn_position = game_state.pending_enemies.pop(0)
+        game_state.enemies.append(
+            _create_enemy(spawn_position, is_final=is_final_enemy)
+        )
+        game_state.spawn_timer -= spawn_interval
+
     game_state.update_timer += elapsed_time
     while game_state.update_timer >= MOVE_INTERVAL:
         game_state.update_timer -= MOVE_INTERVAL
-        game_state.spawn_timer += MOVE_INTERVAL
-
-        if (
-            game_state.pending_enemies
-            and game_state.spawn_timer >= SPAWN_INTERVAL
-        ):
-            game_state.enemies.append(game_state.pending_enemies.pop(0))
-            game_state.spawn_timer -= SPAWN_INTERVAL
 
         for tower in game_state.towers:
-            for enemy in list(game_state.enemies):
-                if enemy_is_in_range(tower, enemy):
-                    apply_damage(tower, enemy, game_state)
+            target = next(
+                (
+                    enemy
+                    for enemy in game_state.enemies
+                    if enemy_is_in_range(tower, enemy)
+                ),
+                None,
+            )
+            if target is not None:
+                apply_damage(tower, target, game_state)
 
         for enemy in list(game_state.enemies):
+            if enemy.enemy_type == "spiked":
+                enemy.movement_ticks += 1
+                if enemy.movement_ticks < 2:
+                    continue
+                enemy.movement_ticks = 0
+
             advance_enemy(enemy, game_state)
             if check_server_status(game_state.server_integrity):
                 game_state.status = "lost"
@@ -103,12 +162,10 @@ def create_game_state():
     """Create the starting map, enemy, tower, and server state."""
     game_map = create_default_map()
     game_state = GameState(game_map, server_integrity=3)
-    game_state.enemies.append(Enemy(game_state.path[0], health=6))
+    start_position = game_state.path[0]
+    game_state.enemies.append(_create_enemy(start_position))
     game_state.pending_enemies.extend(
-        [
-            Enemy(game_state.path[0], health=6)
-            for _ in range(ROUND_ENEMY_COUNT - 1)
-        ]
+        [start_position for _ in range(ROUND_ENEMY_COUNT - 1)]
     )
     game_state.towers.append(Tower((1, 2), range=2, damage=2))
     return game_state
