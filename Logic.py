@@ -3,6 +3,10 @@
 from math import hypot
 
 
+TOWER_COST = 25
+ENEMY_BANDWIDTH_REWARD = 10
+
+
 def advance_enemy(enemy, game_state):
     """Move an enemy one tile, or remove it and damage the server at the end of the path."""
     current_index = game_state.path.index(enemy.path_position)
@@ -46,6 +50,7 @@ def apply_damage(tower, enemy, game_state):
     enemy.health -= tower.damage
     if enemy.health <= 0:
         game_state.enemies.remove(enemy)
+        game_state.bandwidth += ENEMY_BANDWIDTH_REWARD
         return True
     return False
 

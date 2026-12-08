@@ -2,6 +2,8 @@
 
 import pygame
 
+from Logic import TOWER_COST
+
 
 MARGIN = 24
 HUD_HEIGHT = 94
@@ -115,6 +117,7 @@ def draw_game(screen, game_state):
     pygame.draw.line(screen, GRID_LINE, (0, hud_top), (screen_width, hud_top), 1)
     font = pygame.font.Font(None, 26)
     status_text = (
+        f"Bandwidth: {game_state.bandwidth}     "
         f"Server: {game_state.server_integrity}     "
         f"Enemies: {len(game_state.enemies)}     "
         f"Towers: {len(game_state.towers)}"
@@ -122,7 +125,7 @@ def draw_game(screen, game_state):
     instructions = (
         "Tower selected: click an open tile to place (Esc cancels)"
         if game_state.tower_selected
-        else "Press T to select a tower, then click an open tile"
+        else f"Press T to select a tower ({TOWER_COST} BW), then click an open tile"
     )
     instruction_font = pygame.font.Font(None, 22)
     screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 12))

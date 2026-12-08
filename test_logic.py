@@ -51,6 +51,31 @@ class LogicTests(unittest.TestCase):
 
         self.assertEqual(len(game_state.towers), 2)
         self.assertEqual(game_state.towers[-1].grid_position, (0, 0))
+        self.assertEqual(game_state.bandwidth, 75)
+        self.assertFalse(game_state.tower_selected)
+
+    def test_player_cannot_select_tower_without_enough_bandwidth(self):
+        game_state = create_game_state()
+        game_state.bandwidth = 24
+        screen = pygame.Surface((900, 740))
+
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t),
+            game_state,
+            screen,
+        )
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(87, 59),
+            ),
+            game_state,
+            screen,
+        )
+
+        self.assertEqual(len(game_state.towers), 1)
+        self.assertEqual(game_state.bandwidth, 24)
         self.assertFalse(game_state.tower_selected)
 
     def test_player_cannot_place_tower_on_path_occupied_or_outside_map(self):
@@ -74,6 +99,7 @@ class LogicTests(unittest.TestCase):
             )
 
         self.assertEqual(len(game_state.towers), 1)
+        self.assertEqual(game_state.bandwidth, 100)
         self.assertTrue(game_state.tower_selected)
 
     def test_create_game_state_includes_map_path_enemies_and_towers(self):
@@ -82,6 +108,7 @@ class LogicTests(unittest.TestCase):
         self.assertIsNotNone(game_state.map)
         self.assertEqual(game_state.path, game_state.map.path)
         self.assertEqual(game_state.server_integrity, 100)
+        self.assertEqual(game_state.bandwidth, 100)
         self.assertEqual(len(game_state.enemies), 1)
         self.assertEqual(len(game_state.towers), 1)
 
@@ -98,6 +125,7 @@ class LogicTests(unittest.TestCase):
 
         self.assertFalse(update_game(game_state, 1.0))
         self.assertEqual(game_state.enemies, [])
+        self.assertEqual(game_state.bandwidth, 110)
 
     def test_advance_enemy_moves_to_next_path_tile(self):
         game_state = GameState()
@@ -152,6 +180,7 @@ class LogicTests(unittest.TestCase):
         self.assertFalse(defeated)
         self.assertEqual(enemy.health, 6)
         self.assertIn(enemy, game_state.enemies)
+        self.assertEqual(game_state.bandwidth, 100)
 
     def test_apply_damage_removes_enemy_when_health_reaches_zero(self):
         game_state = GameState()
@@ -164,6 +193,7 @@ class LogicTests(unittest.TestCase):
         self.assertTrue(defeated)
         self.assertEqual(enemy.health, 0)
         self.assertNotIn(enemy, game_state.enemies)
+        self.assertEqual(game_state.bandwidth, 110)
 
     def test_apply_damage_removes_enemy_when_health_drops_below_zero(self):
         game_state = GameState()
@@ -176,6 +206,7 @@ class LogicTests(unittest.TestCase):
         self.assertTrue(defeated)
         self.assertLessEqual(enemy.health, 0)
         self.assertNotIn(enemy, game_state.enemies)
+        self.assertEqual(game_state.bandwidth, 110)
 
     def test_check_server_status_reports_loss_at_zero_or_below(self):
         self.assertFalse(check_server_status(1))

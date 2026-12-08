@@ -56,7 +56,7 @@ class Tower:
 class GameState:
     """Stores the main values that change while a game is running."""
 
-    def __init__(self, game_map=None, server_integrity=100):
+    def __init__(self, game_map=None, server_integrity=100, bandwidth=100):
         if game_map is None:
             game_map = create_default_map()
 
@@ -65,5 +65,6 @@ class GameState:
         self.enemies = []
         self.towers = []
         self.server_integrity = server_integrity
+        self.bandwidth = bandwidth
         self.update_timer = 0
         self.tower_selected = False

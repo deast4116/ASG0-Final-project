@@ -7,6 +7,7 @@ from Logic import (
     can_place_tower,
     check_server_status,
     enemy_is_in_range,
+    TOWER_COST,
 )
 from entities import Enemy, GameState, Tower, create_default_map
 from graphics import draw_game, grid_position_from_pixel
@@ -15,7 +16,7 @@ from graphics import draw_game, grid_position_from_pixel
 def handle_input(event, game_state, screen):
     """Select a tower with T and place it on an available map tile."""
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_t:
+        if event.key == pygame.K_t and game_state.bandwidth >= TOWER_COST:
             game_state.tower_selected = True
         elif event.key == pygame.K_ESCAPE:
             game_state.tower_selected = False
@@ -41,8 +42,9 @@ def handle_input(event, game_state, screen):
         grid_position,
         game_state.map.buildable_tiles,
         occupied_tiles,
-    ):
+    ) and game_state.bandwidth >= TOWER_COST:
         game_state.towers.append(Tower(grid_position, range=2, damage=2))
+        game_state.bandwidth -= TOWER_COST
         game_state.tower_selected = False
 
 
