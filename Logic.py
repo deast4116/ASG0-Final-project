@@ -1,5 +1,8 @@
 """ Where main action logic will be kept"""
 
+from math import hypot
+
+
 def advance_enemy(enemy, game_state):
     """Move an enemy one tile, or remove it and damage the server at the end of the path."""
     current_index = game_state.path.index(enemy.path_position)
@@ -15,7 +18,10 @@ def advance_enemy(enemy, game_state):
 
 def calculate_distance(first_position, second_position):
     """Returns distance between two spots for enemy_is_in_range."""
-    pass
+    return hypot(
+        first_position[0] - second_position[0],
+        first_position[1] - second_position[1],
+    )
 
 
 def can_place_tower(grid_position, buildable_tiles, occupied_tiles):
@@ -32,7 +38,8 @@ def calculate_damage(tower, enemy):
 
 def enemy_is_in_range(tower, enemy):
     """Return whether or not an enemy is within a tower's attack range."""
-    pass
+    distance = calculate_distance(tower.grid_position, enemy.path_position)
+    return distance <= tower.range
 
 
 def apply_damage(enemy, damage):
