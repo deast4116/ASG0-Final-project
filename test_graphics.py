@@ -3,7 +3,7 @@ import unittest
 import pygame
 
 from Main import create_game_state
-from graphics import draw_game
+from graphics import draw_game, game_over_button_action
 
 
 class GraphicsTests(unittest.TestCase):
@@ -15,6 +15,22 @@ class GraphicsTests(unittest.TestCase):
         screen = pygame.Surface((900, 740))
 
         draw_game(screen, create_game_state())
+
+        self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_terminal_screen_buttons_return_replay_and_quit_actions(self):
+        screen_size = (900, 740)
+
+        self.assertEqual(game_over_button_action((368, 407), screen_size), "replay")
+        self.assertEqual(game_over_button_action((532, 407), screen_size), "quit")
+        self.assertIsNone(game_over_button_action((100, 100), screen_size))
+
+    def test_draw_game_renders_terminal_buttons(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.status = "won"
+
+        draw_game(screen, game_state)
 
         self.assertEqual(screen.get_size(), (900, 740))
 

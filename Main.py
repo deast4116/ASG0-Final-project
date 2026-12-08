@@ -10,11 +10,23 @@ from Logic import (
     TOWER_COST,
 )
 from entities import Enemy, GameState, Tower, create_default_map
-from graphics import draw_game, grid_position_from_pixel
+from graphics import (
+    draw_game,
+    game_over_button_action,
+    grid_position_from_pixel,
+)
 
+MOVE_INTERVAL = 0.5
+SPAWN_INTERVAL = 1.0
+ROUND_ENEMY_COUNT = 6
 
 def handle_input(event, game_state, screen):
     """Select a tower with T and place it on an available map tile."""
+    if game_state.status != "running":
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            return game_over_button_action(event.pos, screen.get_size())
+        return None
+
     if event.type == pygame.KEYDOWN:
         if event.key == pygame.K_t and game_state.bandwidth >= TOWER_COST:
             game_state.tower_selected = True
@@ -49,13 +61,25 @@ def handle_input(event, game_state, screen):
 
 
 def update_game(game_state, elapsed_time):
-    """Run timed tower attacks and enemy movement; return whether the game is lost."""
+    """Advance the round and return whether it has reached a terminal state."""
+    if game_state.status != "running":
+        return True
+
     if check_server_status(game_state.server_integrity):
+        game_state.status = "lost"
         return True
 
     game_state.update_timer += elapsed_time
-    while game_state.update_timer >= 1:
-        game_state.update_timer -= 1
+    while game_state.update_timer >= MOVE_INTERVAL:
+        game_state.update_timer -= MOVE_INTERVAL
+        game_state.spawn_timer += MOVE_INTERVAL
+
+        if (
+            game_state.pending_enemies
+            and game_state.spawn_timer >= SPAWN_INTERVAL
+        ):
+            game_state.enemies.append(game_state.pending_enemies.pop(0))
+            game_state.spawn_timer -= SPAWN_INTERVAL
 
         for tower in game_state.towers:
             for enemy in list(game_state.enemies):
@@ -64,15 +88,28 @@ def update_game(game_state, elapsed_time):
 
         for enemy in list(game_state.enemies):
             advance_enemy(enemy, game_state)
+            if check_server_status(game_state.server_integrity):
+                game_state.status = "lost"
+                return True
 
-    return check_server_status(game_state.server_integrity)
+    if not game_state.enemies and not game_state.pending_enemies:
+        game_state.status = "won"
+        return True
+
+    return False
 
 
 def create_game_state():
     """Create the starting map, enemy, tower, and server state."""
     game_map = create_default_map()
-    game_state = GameState(game_map)
-    game_state.enemies.append(Enemy(game_state.path[0], health=4))
+    game_state = GameState(game_map, server_integrity=3)
+    game_state.enemies.append(Enemy(game_state.path[0], health=6))
+    game_state.pending_enemies.extend(
+        [
+            Enemy(game_state.path[0], health=6)
+            for _ in range(ROUND_ENEMY_COUNT - 1)
+        ]
+    )
     game_state.towers.append(Tower((1, 2), range=2, damage=2))
     return game_state
 
@@ -86,16 +123,22 @@ def main():
     game_state = create_game_state()
     running = True
 
-    while running and not check_server_status(game_state.server_integrity):
+    while running:
         elapsed_time = clock.tick(60) / 1000
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             else:
-                handle_input(event, game_state, screen)
+                action = handle_input(event, game_state, screen)
+                if action == "quit":
+                    running = False
+                elif action == "replay":
+                    game_state = create_game_state()
+
+        if running and game_state.status == "running":
+            update_game(game_state, elapsed_time)
 
         if running:
-            update_game(game_state, elapsed_time)
             draw_game(screen, game_state)
             pygame.display.flip()
 

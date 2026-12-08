@@ -15,6 +15,13 @@ TOWER_COLOR = (50, 150, 255)
 ENEMY_COLOR = (255, 60, 60)
 SERVER_COLOR = (60, 100, 255)
 TEXT_COLOR = (230, 230, 230)
+WIN_COLOR = (80, 220, 100)
+LOSS_COLOR = (255, 60, 60)
+REPLAY_BUTTON_COLOR = (45, 135, 70)
+QUIT_BUTTON_COLOR = (165, 50, 50)
+BUTTON_WIDTH = 140
+BUTTON_HEIGHT = 48
+BUTTON_GAP = 24
 
 
 def _tile_center(grid_position, left, top, tile_size):
@@ -55,6 +62,35 @@ def grid_position_from_pixel(pixel_position, screen_size, game_map):
         (pixel_x - left) // tile_size,
         (pixel_y - top) // tile_size,
     )
+
+
+def _terminal_button_rects(screen_size):
+    screen_width, screen_height = screen_size
+    center_x = screen_width // 2
+    center_y = (screen_height - HUD_HEIGHT) // 2
+    button_y = center_y + 60
+    return {
+        "replay": pygame.Rect(
+            center_x - BUTTON_GAP // 2 - BUTTON_WIDTH,
+            button_y,
+            BUTTON_WIDTH,
+            BUTTON_HEIGHT,
+        ),
+        "quit": pygame.Rect(
+            center_x + BUTTON_GAP // 2,
+            button_y,
+            BUTTON_WIDTH,
+            BUTTON_HEIGHT,
+        ),
+    }
+
+
+def game_over_button_action(pixel_position, screen_size):
+    """Return replay or quit when a terminal-screen button is clicked."""
+    for action, button_rect in _terminal_button_rects(screen_size).items():
+        if button_rect.collidepoint(pixel_position):
+            return action
+    return None
 
 
 def draw_game(screen, game_state):
@@ -109,24 +145,50 @@ def draw_game(screen, game_state):
         pygame.draw.rect(screen, TOWER_COLOR, tower_rect)
 
     for enemy in game_state.enemies:
+        """ Got stuck and asked ai for help here"""
         center = _tile_center(enemy.path_position, left, top, tile_size)
         radius = max(5, int(tile_size * 0.2))
         pygame.draw.circle(screen, ENEMY_COLOR, center, radius)
+
+    if game_state.status in ("won", "lost"):
+        message = "ROUND WON" if game_state.status == "won" else "SERVER LOST"
+        message_color = WIN_COLOR if game_state.status == "won" else LOSS_COLOR
+        message_surface = pygame.font.Font(None, 52).render(
+            message,
+            True,
+            message_color,
+        )
+        message_rect = message_surface.get_rect(
+            center=(screen_width // 2, (screen_height - HUD_HEIGHT) // 2)
+        )
+        pygame.draw.rect(screen, BACKGROUND, message_rect.inflate(24, 18))
+        screen.blit(message_surface, message_rect)
+
+        buttons = _terminal_button_rects(screen.get_size())
+        button_labels = {"replay": "Replay", "quit": "Quit"}
+        button_colors = {
+            "replay": REPLAY_BUTTON_COLOR,
+            "quit": QUIT_BUTTON_COLOR,
+        }
+        button_font = pygame.font.Font(None, 28)
+        for action, button_rect in buttons.items():
+            pygame.draw.rect(screen, button_colors[action], button_rect)
+            label = button_font.render(button_labels[action], True, TEXT_COLOR)
+            screen.blit(label, label.get_rect(center=button_rect.center))
 
     hud_top = screen_height - HUD_HEIGHT
     pygame.draw.line(screen, GRID_LINE, (0, hud_top), (screen_width, hud_top), 1)
     font = pygame.font.Font(None, 26)
     status_text = (
         f"Bandwidth: {game_state.bandwidth}     "
-        f"Server: {game_state.server_integrity}     "
-        f"Enemies: {len(game_state.enemies)}     "
-        f"Towers: {len(game_state.towers)}"
+        f"Server: {game_state.server_integrity}"
     )
-    instructions = (
-        "Tower selected: click an open tile to place (Esc cancels)"
-        if game_state.tower_selected
-        else f"Press T to select a tower ({TOWER_COST} BW), then click an open tile"
-    )
+    if game_state.status != "running":
+        instructions = "Click Replay to start again or Quit to close"
+    elif game_state.tower_selected:
+        instructions = "Tower selected: click an open tile to place (Esc cancels)"
+    else:
+        instructions = f"Press T to select a tower ({TOWER_COST} BW), then click an open tile"
     instruction_font = pygame.font.Font(None, 22)
     screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 12))
     screen.blit(

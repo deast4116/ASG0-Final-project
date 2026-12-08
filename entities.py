@@ -67,4 +67,7 @@ class GameState:
         self.server_integrity = server_integrity
         self.bandwidth = bandwidth
         self.update_timer = 0
+        self.pending_enemies = []
+        self.spawn_timer = 0
         self.tower_selected = False
+        self.status = "running"

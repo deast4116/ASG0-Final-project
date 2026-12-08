@@ -13,7 +13,7 @@ from Logic import (
     enemy_is_in_range,
 )
 from Main import create_game_state, handle_input, update_game
-from entities import Enemy, GameState, Tower
+from entities import Enemy, GameMap, GameState, Tower
 
 
 class PassFailTestResult(unittest.TextTestResult):
@@ -102,30 +102,85 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(game_state.bandwidth, 100)
         self.assertTrue(game_state.tower_selected)
 
+    def test_terminal_screen_clicks_return_replay_and_quit_actions(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+        click_replay = pygame.event.Event(
+            pygame.MOUSEBUTTONDOWN,
+            button=1,
+            pos=(368, 407),
+        )
+        click_quit = pygame.event.Event(
+            pygame.MOUSEBUTTONDOWN,
+            button=1,
+            pos=(532, 407),
+        )
+
+        game_state.status = "won"
+        self.assertEqual(handle_input(click_replay, game_state, screen), "replay")
+
+        game_state.status = "lost"
+        self.assertEqual(handle_input(click_quit, game_state, screen), "quit")
+
     def test_create_game_state_includes_map_path_enemies_and_towers(self):
         game_state = create_game_state()
 
         self.assertIsNotNone(game_state.map)
         self.assertEqual(game_state.path, game_state.map.path)
-        self.assertEqual(game_state.server_integrity, 100)
+        self.assertEqual(game_state.server_integrity, 3)
         self.assertEqual(game_state.bandwidth, 100)
         self.assertEqual(len(game_state.enemies), 1)
+        self.assertEqual(len(game_state.pending_enemies), 5)
+        self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 6)
         self.assertEqual(len(game_state.towers), 1)
 
     def test_update_game_runs_tower_attack_and_enemy_movement(self):
         game_state = create_game_state()
         enemy = game_state.enemies[0]
 
-        self.assertFalse(update_game(game_state, 0.5))
+        self.assertFalse(update_game(game_state, 0.25))
         self.assertEqual(enemy.path_position, game_state.path[0])
 
-        self.assertFalse(update_game(game_state, 0.5))
-        self.assertEqual(enemy.health, 2)
+        self.assertFalse(update_game(game_state, 0.25))
+        self.assertEqual(enemy.health, 4)
         self.assertEqual(enemy.path_position, game_state.path[1])
 
-        self.assertFalse(update_game(game_state, 1.0))
+        round_finished = False
+        for _ in range(12):
+            if update_game(game_state, 0.5):
+                round_finished = True
+                break
+
+        self.assertTrue(round_finished)
         self.assertEqual(game_state.enemies, [])
-        self.assertEqual(game_state.bandwidth, 110)
+        self.assertEqual(game_state.status, "won")
+        self.assertEqual(game_state.bandwidth, 160)
+
+    def test_round_enemy_takes_three_tower_hits_to_defeat(self):
+        game_state = GameState()
+        tower = Tower((0, 0), 5, 2)
+        enemy = Enemy((1, 0), 6)
+        game_state.enemies.append(enemy)
+
+        self.assertFalse(apply_damage(tower, enemy, game_state))
+        self.assertEqual(enemy.health, 4)
+        self.assertFalse(apply_damage(tower, enemy, game_state))
+        self.assertEqual(enemy.health, 2)
+        self.assertTrue(apply_damage(tower, enemy, game_state))
+        self.assertEqual(enemy.health, 0)
+        self.assertNotIn(enemy, game_state.enemies)
+
+    def test_server_reaching_zero_sets_loss_state(self):
+        game_map = GameMap([(0, 0), (1, 0)], [], 2, 1)
+        game_state = GameState(game_map, server_integrity=1)
+        enemy = Enemy(game_state.path[0], health=10)
+        game_state.enemies.append(enemy)
+
+        self.assertTrue(update_game(game_state, 0.5))
+
+        self.assertEqual(game_state.server_integrity, 0)
+        self.assertEqual(game_state.status, "lost")
+        self.assertNotIn(enemy, game_state.enemies)
 
     def test_advance_enemy_moves_to_next_path_tile(self):
         game_state = GameState()
