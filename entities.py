@@ -1,31 +1,40 @@
 """ Where data is stored"""
 
+not_monkey_meadow = [(0, 2), (1, 2), (2, 2)]
+
 
 class GameMap:
     """Map, path, grid stored here"""
 
     def __init__(self, path, buildable_tiles, width, height):
-        pass
+        self.path = path
+        self.buildable_tiles = buildable_tiles
+        self.width = width
+        self.height = height
 
 
 class Enemy:
     """Stores the current state of an individual enemy."""
-    """ Remember to add where enemy is on map not just status"""
-
-    def __init__(self, enemy_type, health, speed, is_stealthed=False):
-        pass
+    
+    def __init__(self, path_position, health):
+        self.path_position = path_position
+        self.health = health
 
 
 class Tower:
-    """Stores the type, location, attack speed power, and upgrade level of a tower."""
+    """Stores a tower's position, range, and damage."""
 
-    def __init__(self, tower_type, grid_position, level=1):
-        pass
+    def __init__(self, grid_position, range, damage):
+        self.grid_position = grid_position
+        self.range = range
+        self.damage = damage
 
 
 class GameState:
     """Stores the main values that change while a game is running."""
-    """Still needs: Server health, wave number, enemy and tower lists, etc"""
 
     def __init__(self):
-        pass
+        self.path = list(not_monkey_meadow)
+        self.enemies = []
+        self.towers = []
+        self.server_integrity = 100
