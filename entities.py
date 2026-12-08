@@ -33,8 +33,13 @@ class Tower:
 class GameState:
     """Stores the main values that change while a game is running."""
 
-    def __init__(self):
-        self.path = list(not_monkey_meadow)
+    def __init__(self, game_map=None, server_integrity=100):
+        if game_map is None:
+            game_map = GameMap(list(not_monkey_meadow), [], 3, 3)
+
+        self.map = game_map
+        self.path = self.map.path
         self.enemies = []
         self.towers = []
-        self.server_integrity = 100
+        self.server_integrity = server_integrity
+        self.update_timer = 0

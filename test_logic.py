@@ -9,6 +9,7 @@ from Logic import (
     check_server_status,
     enemy_is_in_range,
 )
+from Main import create_game_state, update_game
 from entities import Enemy, GameState, Tower
 
 
@@ -27,6 +28,29 @@ class PassFailTestResult(unittest.TextTestResult):
 
 
 class LogicTests(unittest.TestCase):
+    def test_create_game_state_includes_map_path_enemies_and_towers(self):
+        game_state = create_game_state()
+
+        self.assertIsNotNone(game_state.map)
+        self.assertEqual(game_state.path, game_state.map.path)
+        self.assertEqual(game_state.server_integrity, 100)
+        self.assertEqual(len(game_state.enemies), 1)
+        self.assertEqual(len(game_state.towers), 1)
+
+    def test_update_game_runs_tower_attack_and_enemy_movement(self):
+        game_state = create_game_state()
+        enemy = game_state.enemies[0]
+
+        self.assertFalse(update_game(game_state, 0.5))
+        self.assertEqual(enemy.path_position, game_state.path[0])
+
+        self.assertFalse(update_game(game_state, 0.5))
+        self.assertEqual(enemy.health, 2)
+        self.assertEqual(enemy.path_position, game_state.path[1])
+
+        self.assertFalse(update_game(game_state, 1.0))
+        self.assertEqual(game_state.enemies, [])
+
     def test_advance_enemy_moves_to_next_path_tile(self):
         game_state = GameState()
         enemy = Enemy(game_state.path[0], 10)
