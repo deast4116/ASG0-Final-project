@@ -11,7 +11,7 @@ from Logic import (
     enemy_is_in_range,
     TOWER_COST,
 )
-from entities import Enemy, GameState, Tower, create_default_map
+from entities import Enemy, GameState, Projectile, Tower, create_default_map
 from graphics import (
     draw_game,
     game_over_button_action,
@@ -110,6 +110,14 @@ def update_game(game_state, elapsed_time):
         game_state.status = "lost"
         return True
 
+    for projectile in game_state.projectiles:
+        projectile.elapsed += elapsed_time
+    game_state.projectiles = [
+        projectile
+        for projectile in game_state.projectiles
+        if projectile.elapsed < projectile.duration
+    ]
+
     game_state.spawn_timer += elapsed_time
     while (
         game_state.pending_enemies
@@ -137,6 +145,9 @@ def update_game(game_state, elapsed_time):
                 None,
             )
             if target is not None:
+                game_state.projectiles.append(
+                    Projectile(tower.grid_position, target.path_position)
+                )
                 apply_damage(tower, target, game_state)
 
         for enemy in list(game_state.enemies):

@@ -221,6 +221,26 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(first_enemy.health, 4)
         self.assertEqual(second_enemy.health, 6)
 
+    def test_tower_attack_creates_and_expires_projectile(self):
+        game_state = GameState()
+        tower = Tower((0, 0), range=2, damage=2)
+        enemy = Enemy(game_state.path[0], health=6)
+        game_state.towers.append(tower)
+        game_state.enemies.append(enemy)
+        target_position = enemy.path_position
+
+        update_game(game_state, 0.5)
+
+        self.assertEqual(len(game_state.projectiles), 1)
+        projectile = game_state.projectiles[0]
+        self.assertEqual(projectile.start_position, tower.grid_position)
+        self.assertEqual(projectile.target_position, target_position)
+        self.assertEqual(enemy.health, 4)
+
+        update_game(game_state, projectile.duration)
+
+        self.assertEqual(game_state.projectiles, [])
+
     def test_empty_round_sets_win_state(self):
         game_state = GameState()
 

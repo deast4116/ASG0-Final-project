@@ -1,6 +1,6 @@
 """Drawing helpers for the game screen."""
 
-from math import cos, pi, sin
+from math import cos, hypot, pi, sin
 
 import pygame
 
@@ -14,6 +14,8 @@ BACKGROUND = (0, 0, 0)
 GRID_LINE = (36, 36, 36)
 PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
+PROJECTILE_COLOR = (190, 245, 255)
+PROJECTILE_TRAIL_COLOR = (55, 170, 230)
 ENEMY_COLOR = (255, 60, 60)
 TRIANGLE_ENEMY_COLOR = (255, 165, 0)
 SPIKED_ENEMY_COLOR = (150, 65, 210)
@@ -173,6 +175,31 @@ def draw_game(screen, game_state):
             pygame.draw.polygon(screen, TRIANGLE_ENEMY_COLOR, points)
         else:
             pygame.draw.circle(screen, ENEMY_COLOR, center, radius)
+
+    for projectile in game_state.projectiles:
+        start = _tile_center(projectile.start_position, left, top, tile_size)
+        target = _tile_center(projectile.target_position, left, top, tile_size)
+        progress = min(projectile.elapsed / projectile.duration, 1)
+        current = (
+            round(start[0] + (target[0] - start[0]) * progress),
+            round(start[1] + (target[1] - start[1]) * progress),
+        )
+        distance = hypot(target[0] - start[0], target[1] - start[1])
+        if distance:
+            trail_length = min(10, distance * progress)
+            trail_start = (
+                round(current[0] - (target[0] - start[0]) / distance * trail_length),
+                round(current[1] - (target[1] - start[1]) / distance * trail_length),
+            )
+            pygame.draw.line(
+                screen,
+                PROJECTILE_TRAIL_COLOR,
+                trail_start,
+                current,
+                3,
+            )
+        pygame.draw.circle(screen, PROJECTILE_TRAIL_COLOR, current, 5)
+        pygame.draw.circle(screen, PROJECTILE_COLOR, current, 2)
 
     if game_state.status in ("won", "lost"):
         message = "ROUND WON" if game_state.status == "won" else "SERVER LOST"

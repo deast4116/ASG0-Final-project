@@ -55,6 +55,16 @@ class Tower:
         self.damage = damage
 
 
+class Projectile:
+    """Stores a brief visual shot from a tower to its target."""
+
+    def __init__(self, start_position, target_position, duration=0.16):
+        self.start_position = start_position
+        self.target_position = target_position
+        self.duration = duration
+        self.elapsed = 0
+
+
 class GameState:
     """Stores the main values that change while a game is running."""
 
@@ -66,6 +76,7 @@ class GameState:
         self.path = self.map.path
         self.enemies = []
         self.towers = []
+        self.projectiles = []
         self.server_integrity = server_integrity
         self.bandwidth = bandwidth
         self.update_timer = 0

@@ -3,8 +3,8 @@ import unittest
 import pygame
 
 from Main import create_game_state
-from entities import Enemy
-from graphics import draw_game, game_over_button_action
+from entities import Enemy, Projectile
+from graphics import PROJECTILE_COLOR, draw_game, game_over_button_action
 
 
 class GraphicsTests(unittest.TestCase):
@@ -40,6 +40,20 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, game_state)
 
         self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_draw_game_renders_projectile_between_tower_and_target(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.towers = []
+        game_state.enemies = []
+        game_state.projectiles = [
+            Projectile((0, 0), (2, 0), duration=1)
+        ]
+        game_state.projectiles[0].elapsed = 0.5
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_at((153, 59))[:3], PROJECTILE_COLOR)
 
     def test_terminal_screen_buttons_return_replay_and_quit_actions(self):
         screen_size = (900, 740)
