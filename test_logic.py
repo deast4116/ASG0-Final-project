@@ -8,13 +8,21 @@ import pygame
 from Logic import (
     advance_enemy,
     apply_damage,
+    can_tower_target,
     can_place_tower,
     calculate_distance,
     check_server_status,
     enemy_is_in_range,
 )
 from Main import create_game_state, handle_input, update_game
-from entities import Enemy, GameMap, GameState, Tower
+from entities import (
+    SCANNER_TOWER,
+    STANDARD_TOWER,
+    Enemy,
+    GameMap,
+    GameState,
+    Tower,
+)
 
 
 class PassFailTestResult(unittest.TextTestResult):
@@ -54,6 +62,30 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(game_state.towers[-1].grid_position, (0, 0))
         self.assertEqual(game_state.bandwidth, 75)
         self.assertFalse(game_state.tower_selected)
+
+    def test_player_can_select_and_place_scanner_tower(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c),
+            game_state,
+            screen,
+        )
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(87, 59),
+            ),
+            game_state,
+            screen,
+        )
+
+        scanner = game_state.towers[-1]
+        self.assertEqual(scanner.tower_type, SCANNER_TOWER)
+        self.assertEqual(scanner.attack_interval, 0.6)
+        self.assertEqual(game_state.bandwidth, 75)
 
     def test_player_cannot_select_tower_without_enough_bandwidth(self):
         game_state = create_game_state()
@@ -161,6 +193,14 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(enemy.enemy_type, "spiked")
         self.assertEqual(enemy.health, 60)
 
+    def test_camo_enemy_has_a_random_spawn_chance(self):
+        with patch("Main.random.random", return_value=0.5):
+            game_state = create_game_state()
+
+        enemy = game_state.enemies[0]
+        self.assertEqual(enemy.enemy_type, "camo")
+        self.assertEqual(enemy.health, 6)
+
     def test_last_enemy_spawned_is_always_spiked(self):
         game_state = GameState()
         game_state.pending_enemies = [game_state.path[0]]
@@ -220,6 +260,35 @@ class LogicTests(unittest.TestCase):
 
         self.assertEqual(first_enemy.health, 4)
         self.assertEqual(second_enemy.health, 6)
+
+    def test_only_scanner_tower_can_attack_camo_and_it_fires_slower(self):
+        game_state = GameState()
+        standard = Tower(
+            (0, 0),
+            range=3,
+            damage=2,
+            tower_type=STANDARD_TOWER,
+        )
+        scanner = Tower(
+            (0, 0),
+            range=3,
+            damage=2,
+            tower_type=SCANNER_TOWER,
+        )
+        enemy = Enemy(game_state.path[0], health=20, enemy_type="camo")
+        game_state.towers = [standard, scanner]
+        game_state.enemies.append(enemy)
+
+        self.assertFalse(can_tower_target(standard, enemy))
+        self.assertTrue(can_tower_target(scanner, enemy))
+
+        update_game(game_state, 0.5)
+        self.assertEqual(enemy.health, 20)
+        self.assertEqual(game_state.projectiles, [])
+
+        update_game(game_state, 0.1)
+        self.assertEqual(enemy.health, 18)
+        self.assertEqual(len(game_state.projectiles), 1)
 
     def test_tower_attack_creates_and_expires_projectile(self):
         game_state = GameState()

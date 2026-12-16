@@ -5,6 +5,7 @@ from math import cos, hypot, pi, sin
 import pygame
 
 from Logic import TOWER_COST
+from entities import SCANNER_TOWER
 
 
 MARGIN = 24
@@ -14,11 +15,13 @@ BACKGROUND = (0, 0, 0)
 GRID_LINE = (36, 36, 36)
 PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
+SCANNER_TOWER_COLOR = (80, 220, 165)
 PROJECTILE_COLOR = (190, 245, 255)
 PROJECTILE_TRAIL_COLOR = (55, 170, 230)
 ENEMY_COLOR = (255, 60, 60)
 TRIANGLE_ENEMY_COLOR = (255, 165, 0)
 SPIKED_ENEMY_COLOR = (150, 65, 210)
+CAMO_ENEMY_COLOR = (145, 170, 105)
 SERVER_COLOR = (60, 100, 255)
 TEXT_COLOR = (230, 230, 230)
 WIN_COLOR = (80, 220, 100)
@@ -146,9 +149,14 @@ def draw_game(screen, game_state):
     for tower in game_state.towers:
         center = _tile_center(tower.grid_position, left, top, tile_size)
         size = max(8, int(tile_size * 0.42))
-        tower_rect = pygame.Rect(0, 0, size, size)
-        tower_rect.center = center
-        pygame.draw.rect(screen, TOWER_COLOR, tower_rect)
+        if tower.tower_type == SCANNER_TOWER:
+            radius = size // 2
+            pygame.draw.circle(screen, SCANNER_TOWER_COLOR, center, radius)
+            pygame.draw.circle(screen, TOWER_COLOR, center, max(3, size // 4))
+        else:
+            tower_rect = pygame.Rect(0, 0, size, size)
+            tower_rect.center = center
+            pygame.draw.rect(screen, TOWER_COLOR, tower_rect)
 
     for enemy in game_state.enemies:
         """ Got stuck and asked ai for help here"""
@@ -173,6 +181,14 @@ def draw_game(screen, game_state):
                 (center[0] + radius, center[1] + radius),
             ]
             pygame.draw.polygon(screen, TRIANGLE_ENEMY_COLOR, points)
+        elif enemy.enemy_type == "camo":
+            points = [
+                (center[0], center[1] - radius),
+                (center[0] + radius, center[1]),
+                (center[0], center[1] + radius),
+                (center[0] - radius, center[1]),
+            ]
+            pygame.draw.polygon(screen, CAMO_ENEMY_COLOR, points)
         else:
             pygame.draw.circle(screen, ENEMY_COLOR, center, radius)
 
@@ -237,9 +253,17 @@ def draw_game(screen, game_state):
     if game_state.status != "running":
         instructions = "Click Replay to start again or Quit to close"
     elif game_state.tower_selected:
-        instructions = "Tower selected: click an open tile to place (Esc cancels)"
+        tower_name = (
+            "Scanner tower"
+            if game_state.selected_tower_type == SCANNER_TOWER
+            else "Standard tower"
+        )
+        instructions = f"{tower_name} selected: click an open tile (Esc cancels)"
     else:
-        instructions = f"Press T to select a tower ({TOWER_COST} BW), then click an open tile"
+        instructions = (
+            f"T: Standard tower ({TOWER_COST} BW) | "
+            f"C: Scanner ({TOWER_COST} BW, camo detection, slower fire)"
+        )
     instruction_font = pygame.font.Font(None, 22)
     screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 12))
     screen.blit(

@@ -3,8 +3,14 @@ import unittest
 import pygame
 
 from Main import create_game_state
-from entities import Enemy, Projectile
-from graphics import PROJECTILE_COLOR, draw_game, game_over_button_action
+from entities import SCANNER_TOWER, Enemy, Projectile, Tower
+from graphics import (
+    CAMO_ENEMY_COLOR,
+    PROJECTILE_COLOR,
+    SCANNER_TOWER_COLOR,
+    draw_game,
+    game_over_button_action,
+)
 
 
 class GraphicsTests(unittest.TestCase):
@@ -40,6 +46,28 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, game_state)
 
         self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_draw_game_renders_camo_enemy(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.enemies = [
+            Enemy(game_state.path[0], health=6, enemy_type="camo")
+        ]
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_at((87, 125))[:3], CAMO_ENEMY_COLOR)
+
+    def test_draw_game_distinguishes_scanner_tower(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.towers = [
+            Tower((0, 0), range=2, damage=2, tower_type=SCANNER_TOWER)
+        ]
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_at((87, 46))[:3], SCANNER_TOWER_COLOR)
 
     def test_draw_game_renders_projectile_between_tower_and_target(self):
         screen = pygame.Surface((900, 740))

@@ -2,6 +2,10 @@
 
 GRID_WIDTH = 12
 GRID_HEIGHT = 9
+STANDARD_TOWER = "standard"
+SCANNER_TOWER = "scanner"
+STANDARD_TOWER_ATTACK_INTERVAL = 0.5
+SCANNER_TOWER_ATTACK_INTERVAL = 0.6
 DEFAULT_PATH = [
     (0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1),
     (6, 2), (6, 3), (6, 4),
@@ -49,10 +53,20 @@ class Enemy:
 class Tower:
     """Stores a tower's position, range, and damage."""
 
-    def __init__(self, grid_position, range, damage):
+    def __init__(self, grid_position, range, damage, tower_type=STANDARD_TOWER):
+        if tower_type not in (STANDARD_TOWER, SCANNER_TOWER):
+            raise ValueError(f"Unknown tower type: {tower_type}")
+
         self.grid_position = grid_position
         self.range = range
         self.damage = damage
+        self.tower_type = tower_type
+        self.attack_interval = (
+            SCANNER_TOWER_ATTACK_INTERVAL
+            if tower_type == SCANNER_TOWER
+            else STANDARD_TOWER_ATTACK_INTERVAL
+        )
+        self.attack_timer = 0
 
 
 class Projectile:
@@ -83,4 +97,5 @@ class GameState:
         self.pending_enemies = []
         self.spawn_timer = 0
         self.tower_selected = False
+        self.selected_tower_type = STANDARD_TOWER
         self.status = "running"

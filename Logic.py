@@ -2,6 +2,8 @@
 
 from math import hypot
 
+from entities import SCANNER_TOWER
+
 
 TOWER_COST = 25
 ENEMY_BANDWIDTH_REWARD = 10
@@ -43,6 +45,11 @@ def enemy_is_in_range(tower, enemy):
     """Return whether or not an enemy is within a tower's attack range."""
     distance = calculate_distance(tower.grid_position, enemy.path_position)
     return distance <= tower.range
+
+
+def can_tower_target(tower, enemy):
+    """Return whether a tower type can attack the given enemy type."""
+    return enemy.enemy_type != "camo" or tower.tower_type == SCANNER_TOWER
 
 
 def apply_damage(tower, enemy, game_state):

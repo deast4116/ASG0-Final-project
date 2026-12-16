@@ -6,12 +6,21 @@ import pygame
 from Logic import (
     advance_enemy,
     apply_damage,
+    can_tower_target,
     can_place_tower,
     check_server_status,
     enemy_is_in_range,
     TOWER_COST,
 )
-from entities import Enemy, GameState, Projectile, Tower, create_default_map
+from entities import (
+    SCANNER_TOWER,
+    STANDARD_TOWER,
+    Enemy,
+    GameState,
+    Projectile,
+    Tower,
+    create_default_map,
+)
 from graphics import (
     draw_game,
     game_over_button_action,
@@ -27,6 +36,7 @@ TRIANGLE_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 2
 TRIANGLE_ENEMY_CHANCE = 1 / 3
 SPIKED_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 10
 SPIKED_ENEMY_CHANCE = 1 / 10
+CAMO_ENEMY_CHANCE = 1 / 6
 
 
 def _spawn_interval(game_state):
@@ -58,6 +68,8 @@ def _create_enemy(path_position, is_final=False):
             health=TRIANGLE_ENEMY_HEALTH,
             enemy_type="triangle",
         )
+    if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE + CAMO_ENEMY_CHANCE:
+        return Enemy(path_position, health=NORMAL_ENEMY_HEALTH, enemy_type="camo")
     return Enemy(path_position, health=NORMAL_ENEMY_HEALTH)
 
 
@@ -69,7 +81,10 @@ def handle_input(event, game_state, screen):
         return None
 
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_t and game_state.bandwidth >= TOWER_COST:
+        if event.key in (pygame.K_t, pygame.K_c) and game_state.bandwidth >= TOWER_COST:
+            game_state.selected_tower_type = (
+                SCANNER_TOWER if event.key == pygame.K_c else STANDARD_TOWER
+            )
             game_state.tower_selected = True
         elif event.key == pygame.K_ESCAPE:
             game_state.tower_selected = False
@@ -96,7 +111,14 @@ def handle_input(event, game_state, screen):
         game_state.map.buildable_tiles,
         occupied_tiles,
     ) and game_state.bandwidth >= TOWER_COST:
-        game_state.towers.append(Tower(grid_position, range=2, damage=2))
+        game_state.towers.append(
+            Tower(
+                grid_position,
+                range=2,
+                damage=2,
+                tower_type=game_state.selected_tower_type,
+            )
+        )
         game_state.bandwidth -= TOWER_COST
         game_state.tower_selected = False
 
@@ -131,16 +153,16 @@ def update_game(game_state, elapsed_time):
         )
         game_state.spawn_timer -= spawn_interval
 
-    game_state.update_timer += elapsed_time
-    while game_state.update_timer >= MOVE_INTERVAL:
-        game_state.update_timer -= MOVE_INTERVAL
-
-        for tower in game_state.towers:
+    for tower in game_state.towers:
+        tower.attack_timer += elapsed_time
+        while tower.attack_timer >= tower.attack_interval:
+            tower.attack_timer -= tower.attack_interval
             target = next(
                 (
                     enemy
                     for enemy in game_state.enemies
                     if enemy_is_in_range(tower, enemy)
+                    and can_tower_target(tower, enemy)
                 ),
                 None,
             )
@@ -149,6 +171,10 @@ def update_game(game_state, elapsed_time):
                     Projectile(tower.grid_position, target.path_position)
                 )
                 apply_damage(tower, target, game_state)
+
+    game_state.update_timer += elapsed_time
+    while game_state.update_timer >= MOVE_INTERVAL:
+        game_state.update_timer -= MOVE_INTERVAL
 
         for enemy in list(game_state.enemies):
             if enemy.enemy_type == "spiked":
