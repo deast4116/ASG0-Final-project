@@ -10,10 +10,11 @@ from Logic import (
     can_place_tower,
     check_server_status,
     enemy_is_in_range,
-    TOWER_COST,
+    tower_cost,
 )
 from entities import (
     SCANNER_TOWER,
+    SNIPER_TOWER,
     STANDARD_TOWER,
     TOTAL_WAVES,
     Enemy,
@@ -34,6 +35,7 @@ SPAWN_INTERVAL_END = 0.35
 WAVE_ENEMY_COUNTS = (20, 24, 28, 32, 36, 40, 44, 48, 52, 56)
 HARD_MODE_SPAWN_INTERVAL_MIN = 0.25
 HARD_MODE_SPAWN_INTERVAL_MAX = 0.55
+SNIPER_TOWER_DAMAGE = 8
 NORMAL_ENEMY_HEALTH = 6
 TRIANGLE_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 2
 TRIANGLE_ENEMY_CHANCE = 1 / 3
@@ -99,11 +101,18 @@ def handle_input(event, game_state, screen):
         if game_state.status == "intermission" and event.key == pygame.K_SPACE:
             start_next_wave(game_state)
             return
-        if event.key in (pygame.K_t, pygame.K_c) and game_state.bandwidth >= TOWER_COST:
-            game_state.selected_tower_type = (
-                SCANNER_TOWER if event.key == pygame.K_c else STANDARD_TOWER
-            )
-            game_state.tower_selected = True
+        tower_types_by_key = {
+            pygame.K_t: STANDARD_TOWER,
+            pygame.K_c: SCANNER_TOWER,
+            pygame.K_s: SNIPER_TOWER,
+        }
+        if event.key in tower_types_by_key:
+            tower_type = tower_types_by_key[event.key]
+            if game_state.bandwidth >= tower_cost(tower_type):
+                game_state.selected_tower_type = tower_type
+                game_state.tower_selected = True
+            else:
+                game_state.tower_selected = False
         elif event.key == pygame.K_ESCAPE:
             game_state.tower_selected = False
         return
@@ -124,20 +133,22 @@ def handle_input(event, game_state, screen):
         return
 
     occupied_tiles = [tower.grid_position for tower in game_state.towers]
+    tower_type = game_state.selected_tower_type
+    is_sniper = tower_type == SNIPER_TOWER
     if can_place_tower(
         grid_position,
         game_state.map.buildable_tiles,
         occupied_tiles,
-    ) and game_state.bandwidth >= TOWER_COST:
+    ) and game_state.bandwidth >= tower_cost(tower_type):
         game_state.towers.append(
             Tower(
                 grid_position,
-                range=2,
-                damage=2,
-                tower_type=game_state.selected_tower_type,
+                range=float("inf") if is_sniper else 2,
+                damage=SNIPER_TOWER_DAMAGE if is_sniper else 2,
+                tower_type=tower_type,
             )
         )
-        game_state.bandwidth -= TOWER_COST
+        game_state.bandwidth -= tower_cost(tower_type)
         game_state.tower_selected = False
 
 

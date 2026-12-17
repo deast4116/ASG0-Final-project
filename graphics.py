@@ -4,8 +4,8 @@ from math import cos, hypot, pi, sin
 
 import pygame
 
-from Logic import TOWER_COST
-from entities import SCANNER_TOWER
+from Logic import SNIPER_TOWER_COST, TOWER_COST
+from entities import SCANNER_TOWER, SNIPER_TOWER
 
 
 MARGIN = 24
@@ -16,6 +16,7 @@ GRID_LINE = (36, 36, 36)
 PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
 SCANNER_TOWER_COLOR = (80, 220, 165)
+SNIPER_TOWER_COLOR = (50, 220, 80)
 PROJECTILE_COLOR = (190, 245, 255)
 PROJECTILE_TRAIL_COLOR = (55, 170, 230)
 ENEMY_COLOR = (255, 60, 60)
@@ -166,7 +167,9 @@ def draw_game(screen, game_state):
     for tower in game_state.towers:
         center = _tile_center(tower.grid_position, left, top, tile_size)
         size = max(8, int(tile_size * 0.42))
-        if tower.tower_type == SCANNER_TOWER:
+        if tower.tower_type == SNIPER_TOWER:
+            pygame.draw.circle(screen, SNIPER_TOWER_COLOR, center, size // 2)
+        elif tower.tower_type == SCANNER_TOWER:
             radius = size // 2
             pygame.draw.circle(screen, SCANNER_TOWER_COLOR, center, radius)
             pygame.draw.circle(screen, TOWER_COLOR, center, max(3, size // 4))
@@ -305,9 +308,7 @@ def draw_game(screen, game_state):
                 f"{tower_name} selected: click to place | Space: Next wave"
             )
         else:
-            instructions = (
-                "Space: Next wave | T: Standard | C: Scanner | click to place"
-            )
+            instructions = "Space: Next wave | T/C/S select tower | click to place"
     elif game_state.tower_selected:
         tower_name = (
             "Scanner tower"
@@ -317,8 +318,8 @@ def draw_game(screen, game_state):
         instructions = f"{tower_name} selected: click an open tile (Esc cancels)"
     else:
         instructions = (
-            f"T: Standard tower ({TOWER_COST} BW) | "
-            f"C: Scanner ({TOWER_COST} BW, camo detection, slower fire)"
+            f"T: Standard {TOWER_COST} BW | C: Scanner {TOWER_COST} BW "
+            f"| S: Sniper {SNIPER_TOWER_COST} BW (global, slow)"
         )
     instruction_font = pygame.font.Font(None, 22)
     screen.blit(font.render(status_text, True, TEXT_COLOR), (MARGIN, hud_top + 12))

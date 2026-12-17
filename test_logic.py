@@ -29,6 +29,7 @@ from entities import (
     Enemy,
     GameMap,
     GameState,
+    SNIPER_TOWER,
     Tower,
 )
 
@@ -94,6 +95,34 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(scanner.tower_type, SCANNER_TOWER)
         self.assertEqual(scanner.attack_interval, 0.6)
         self.assertEqual(game_state.bandwidth, 75)
+
+    def test_player_can_buy_global_range_sniper_tower(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s),
+            game_state,
+            screen,
+        )
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(87, 59),
+            ),
+            game_state,
+            screen,
+        )
+
+        sniper = game_state.towers[-1]
+        far_enemy = Enemy(game_state.path[-1], health=6, enemy_type="camo")
+        self.assertEqual(sniper.tower_type, SNIPER_TOWER)
+        self.assertEqual(game_state.bandwidth, 25)
+        self.assertEqual(sniper.attack_interval, 2.0)
+        self.assertEqual(sniper.damage, 8)
+        self.assertTrue(enemy_is_in_range(sniper, far_enemy))
+        self.assertTrue(can_tower_target(sniper, far_enemy))
 
     def test_player_cannot_select_tower_without_enough_bandwidth(self):
         game_state = create_game_state()
@@ -314,6 +343,25 @@ class LogicTests(unittest.TestCase):
         update_game(game_state, 0.1)
         self.assertEqual(enemy.health, 18)
         self.assertEqual(len(game_state.projectiles), 1)
+
+    def test_sniper_waits_two_seconds_between_attacks(self):
+        game_state = GameState()
+        sniper = Tower(
+            (0, 0),
+            range=float("inf"),
+            damage=8,
+            tower_type=SNIPER_TOWER,
+        )
+        enemy = Enemy(game_state.path[0], health=20)
+        game_state.towers.append(sniper)
+        game_state.enemies.append(enemy)
+
+        for _ in range(3):
+            update_game(game_state, 0.5)
+
+        self.assertEqual(enemy.health, 20)
+        update_game(game_state, 0.5)
+        self.assertEqual(enemy.health, 12)
 
     def test_tower_attack_creates_and_expires_projectile(self):
         game_state = GameState()

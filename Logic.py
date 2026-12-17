@@ -2,10 +2,11 @@
 
 from math import hypot
 
-from entities import SCANNER_TOWER
+from entities import SCANNER_TOWER, SNIPER_TOWER, STANDARD_TOWER
 
 
 TOWER_COST = 25
+SNIPER_TOWER_COST = 75
 ENEMY_BANDWIDTH_REWARD = 10
 
 
@@ -35,6 +36,15 @@ def can_place_tower(grid_position, buildable_tiles, occupied_tiles):
     return grid_position in buildable_tiles and grid_position not in occupied_tiles
 
 
+def tower_cost(tower_type):
+    """Return the price for a tower type."""
+    if tower_type == SNIPER_TOWER:
+        return SNIPER_TOWER_COST
+    if tower_type in (STANDARD_TOWER, SCANNER_TOWER):
+        return TOWER_COST
+    raise ValueError(f"Unknown tower type: {tower_type}")
+
+
 def calculate_damage(tower, enemy):
     """Return the damage a specified tower deals to a specified enemy. Needs to
     factor in tower type and enemy status"""
@@ -49,7 +59,10 @@ def enemy_is_in_range(tower, enemy):
 
 def can_tower_target(tower, enemy):
     """Return whether a tower type can attack the given enemy type."""
-    return enemy.enemy_type != "camo" or tower.tower_type == SCANNER_TOWER
+    return enemy.enemy_type != "camo" or tower.tower_type in (
+        SCANNER_TOWER,
+        SNIPER_TOWER,
+    )
 
 
 def apply_damage(tower, enemy, game_state):

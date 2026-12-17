@@ -3,11 +3,12 @@ import unittest
 import pygame
 
 from Main import create_game_state
-from entities import SCANNER_TOWER, Enemy, Projectile, Tower
+from entities import SCANNER_TOWER, SNIPER_TOWER, Enemy, Projectile, Tower
 from graphics import (
     CAMO_ENEMY_COLOR,
     PROJECTILE_COLOR,
     SCANNER_TOWER_COLOR,
+    SNIPER_TOWER_COLOR,
     draw_game,
     game_over_button_action,
 )
@@ -68,6 +69,17 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, game_state)
 
         self.assertEqual(screen.get_at((87, 46))[:3], SCANNER_TOWER_COLOR)
+
+    def test_draw_game_renders_sniper_as_green_circle(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.towers = [
+            Tower((0, 0), range=float("inf"), damage=8, tower_type=SNIPER_TOWER)
+        ]
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_at((87, 59))[:3], SNIPER_TOWER_COLOR)
 
     def test_draw_game_renders_projectile_between_tower_and_target(self):
         screen = pygame.Surface((900, 740))

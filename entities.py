@@ -5,8 +5,10 @@ GRID_HEIGHT = 9
 TOTAL_WAVES = 10
 STANDARD_TOWER = "standard"
 SCANNER_TOWER = "scanner"
+SNIPER_TOWER = "sniper"
 STANDARD_TOWER_ATTACK_INTERVAL = 0.5
 SCANNER_TOWER_ATTACK_INTERVAL = 0.6
+SNIPER_TOWER_ATTACK_INTERVAL = 2.0
 DEFAULT_PATH = [
     (0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1),
     (6, 2), (6, 3), (6, 4),
@@ -55,18 +57,19 @@ class Tower:
     """Stores a tower's position, range, and damage."""
 
     def __init__(self, grid_position, range, damage, tower_type=STANDARD_TOWER):
-        if tower_type not in (STANDARD_TOWER, SCANNER_TOWER):
+        if tower_type not in (STANDARD_TOWER, SCANNER_TOWER, SNIPER_TOWER):
             raise ValueError(f"Unknown tower type: {tower_type}")
 
         self.grid_position = grid_position
         self.range = range
         self.damage = damage
         self.tower_type = tower_type
-        self.attack_interval = (
-            SCANNER_TOWER_ATTACK_INTERVAL
-            if tower_type == SCANNER_TOWER
-            else STANDARD_TOWER_ATTACK_INTERVAL
-        )
+        attack_intervals = {
+            STANDARD_TOWER: STANDARD_TOWER_ATTACK_INTERVAL,
+            SCANNER_TOWER: SCANNER_TOWER_ATTACK_INTERVAL,
+            SNIPER_TOWER: SNIPER_TOWER_ATTACK_INTERVAL,
+        }
+        self.attack_interval = attack_intervals[tower_type]
         self.attack_timer = 0
 
 
