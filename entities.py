@@ -1,7 +1,12 @@
 """ Where data is stored"""
 
+import random
+
 GRID_WIDTH = 12
 GRID_HEIGHT = 9
+BUILDABLE_TILE_RATIO = 0.45
+STARTING_TOWER_POSITION = (1, 2)
+STARTING_BANDWIDTH = 150
 TOTAL_WAVES = 10
 STANDARD_TOWER = "standard"
 SCANNER_TOWER = "scanner"
@@ -34,11 +39,24 @@ def create_default_map():
     """Create a tooooootally original map thats not monkey meadow from bloons tower defense"""
     path = list(DEFAULT_PATH)
     path_tiles = set(path)
-    buildable_tiles = [
+    candidate_tiles = [
         (x, y)
         for y in range(GRID_HEIGHT)
         for x in range(GRID_WIDTH)
         if (x, y) not in path_tiles
+    ]
+    required_tiles = {STARTING_TOWER_POSITION}
+    optional_tiles = [
+        tile for tile in candidate_tiles if tile not in required_tiles
+    ]
+    buildable_count = round(len(candidate_tiles) * BUILDABLE_TILE_RATIO)
+    random_tiles = random.sample(
+        optional_tiles,
+        max(0, buildable_count - len(required_tiles)),
+    )
+    buildable_set = required_tiles | set(random_tiles)
+    buildable_tiles = [
+        tile for tile in candidate_tiles if tile in buildable_set
     ]
     return GameMap(path, buildable_tiles, GRID_WIDTH, GRID_HEIGHT)
 
@@ -86,7 +104,12 @@ class Projectile:
 class GameState:
     """Stores the main values that change while a game is running."""
 
-    def __init__(self, game_map=None, server_integrity=100, bandwidth=100):
+    def __init__(
+        self,
+        game_map=None,
+        server_integrity=100,
+        bandwidth=STARTING_BANDWIDTH,
+    ):
         if game_map is None:
             game_map = create_default_map()
 
@@ -95,6 +118,7 @@ class GameState:
         self.enemies = []
         self.towers = []
         self.projectiles = []
+        self.selected_tower = None
         self.server_integrity = server_integrity
         self.max_server_integrity = server_integrity
         self.bandwidth = bandwidth

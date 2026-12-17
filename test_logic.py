@@ -25,13 +25,21 @@ from Main import (
 from entities import (
     SCANNER_TOWER,
     STANDARD_TOWER,
+    STARTING_TOWER_POSITION,
     TOTAL_WAVES,
     Enemy,
     GameMap,
     GameState,
     SNIPER_TOWER,
     Tower,
+    create_default_map,
 )
+from graphics import _board_geometry, _tile_center
+
+
+def _pixel_for_tile(screen, game_map, grid_position):
+    left, top, tile_size = _board_geometry(screen.get_size(), game_map)
+    return _tile_center(grid_position, left, top, tile_size)
 
 
 class PassFailTestResult(unittest.TextTestResult):
@@ -54,27 +62,51 @@ class LogicTests(unittest.TestCase):
         self.assertFalse(can_place_tower((0, 1), [(0, 0)], []))
         self.assertFalse(can_place_tower((0, 0), [(0, 0)], [(0, 0)]))
 
+    def test_default_map_randomly_limits_buildable_tiles_to_non_path_tiles(self):
+        game_map = create_default_map()
+        buildable_tiles = set(game_map.buildable_tiles)
+        non_path_tiles = {
+            (x, y)
+            for x in range(game_map.width)
+            for y in range(game_map.height)
+            if (x, y) not in game_map.path
+        }
+
+        self.assertIn(STARTING_TOWER_POSITION, buildable_tiles)
+        self.assertTrue(buildable_tiles.issubset(non_path_tiles))
+        self.assertLess(len(buildable_tiles), len(non_path_tiles))
+
     def test_player_can_select_and_place_tower(self):
         game_state = create_game_state()
         screen = pygame.Surface((900, 740))
+        build_position = next(
+            tile
+            for tile in game_state.map.buildable_tiles
+            if tile not in {tower.grid_position for tower in game_state.towers}
+        )
         select_event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)
         place_event = pygame.event.Event(
             pygame.MOUSEBUTTONDOWN,
             button=1,
-            pos=(87, 59),
+            pos=_pixel_for_tile(screen, game_state.map, build_position),
         )
 
         handle_input(select_event, game_state, screen)
         handle_input(place_event, game_state, screen)
 
         self.assertEqual(len(game_state.towers), 2)
-        self.assertEqual(game_state.towers[-1].grid_position, (0, 0))
-        self.assertEqual(game_state.bandwidth, 75)
+        self.assertEqual(game_state.towers[-1].grid_position, build_position)
+        self.assertEqual(game_state.bandwidth, 60)
         self.assertFalse(game_state.tower_selected)
 
     def test_player_can_select_and_place_scanner_tower(self):
         game_state = create_game_state()
         screen = pygame.Surface((900, 740))
+        build_position = next(
+            tile
+            for tile in game_state.map.buildable_tiles
+            if tile not in {tower.grid_position for tower in game_state.towers}
+        )
 
         handle_input(
             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c),
@@ -85,7 +117,7 @@ class LogicTests(unittest.TestCase):
             pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN,
                 button=1,
-                pos=(87, 59),
+                pos=_pixel_for_tile(screen, game_state.map, build_position),
             ),
             game_state,
             screen,
@@ -94,11 +126,16 @@ class LogicTests(unittest.TestCase):
         scanner = game_state.towers[-1]
         self.assertEqual(scanner.tower_type, SCANNER_TOWER)
         self.assertEqual(scanner.attack_interval, 0.6)
-        self.assertEqual(game_state.bandwidth, 75)
+        self.assertEqual(game_state.bandwidth, 40)
 
     def test_player_can_buy_global_range_sniper_tower(self):
         game_state = create_game_state()
         screen = pygame.Surface((900, 740))
+        build_position = next(
+            tile
+            for tile in game_state.map.buildable_tiles
+            if tile not in {tower.grid_position for tower in game_state.towers}
+        )
 
         handle_input(
             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s),
@@ -109,25 +146,59 @@ class LogicTests(unittest.TestCase):
             pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN,
                 button=1,
-                pos=(87, 59),
+                pos=_pixel_for_tile(screen, game_state.map, build_position),
             ),
             game_state,
             screen,
         )
 
         sniper = game_state.towers[-1]
-        far_enemy = Enemy(game_state.path[-1], health=6, enemy_type="camo")
+        far_enemy = Enemy(game_state.path[-1], health=6)
+        camo_enemy = Enemy(game_state.path[-1], health=6, enemy_type="camo")
         self.assertEqual(sniper.tower_type, SNIPER_TOWER)
-        self.assertEqual(game_state.bandwidth, 25)
+        self.assertEqual(game_state.bandwidth, 10)
         self.assertEqual(sniper.attack_interval, 2.0)
         self.assertEqual(sniper.damage, 8)
         self.assertTrue(enemy_is_in_range(sniper, far_enemy))
         self.assertTrue(can_tower_target(sniper, far_enemy))
+        self.assertFalse(can_tower_target(sniper, camo_enemy))
+
+    def test_clicking_a_tower_selects_it_and_clicking_empty_space_deselects(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+        tower = game_state.towers[0]
+
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(153, 191),
+            ),
+            game_state,
+            screen,
+        )
+        self.assertIs(game_state.selected_tower, tower)
+
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(87, 59),
+            ),
+            game_state,
+            screen,
+        )
+        self.assertIsNone(game_state.selected_tower)
 
     def test_player_cannot_select_tower_without_enough_bandwidth(self):
         game_state = create_game_state()
-        game_state.bandwidth = 24
+        game_state.bandwidth = 39
         screen = pygame.Surface((900, 740))
+        build_position = next(
+            tile
+            for tile in game_state.map.buildable_tiles
+            if tile not in {tower.grid_position for tower in game_state.towers}
+        )
 
         handle_input(
             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t),
@@ -138,39 +209,88 @@ class LogicTests(unittest.TestCase):
             pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN,
                 button=1,
-                pos=(87, 59),
+                pos=_pixel_for_tile(screen, game_state.map, build_position),
             ),
             game_state,
             screen,
         )
 
         self.assertEqual(len(game_state.towers), 1)
-        self.assertEqual(game_state.bandwidth, 24)
+        self.assertEqual(game_state.bandwidth, 39)
         self.assertFalse(game_state.tower_selected)
 
-    def test_player_cannot_place_tower_on_path_occupied_or_outside_map(self):
+    def test_player_cannot_place_tower_on_path_blank_or_outside_map(self):
         game_state = create_game_state()
         screen = pygame.Surface((900, 740))
+        blank_tile = next(
+            (x, y)
+            for x in range(game_state.map.width)
+            for y in range(game_state.map.height)
+            if (x, y) not in game_state.map.path
+            and (x, y) not in game_state.map.buildable_tiles
+        )
         handle_input(
             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t),
             game_state,
             screen,
         )
 
-        for position in ((87, 125), (153, 191), (10, 10)):
+        invalid_positions = (
+            game_state.map.path[0],
+            blank_tile,
+        )
+        for grid_position in invalid_positions:
             handle_input(
                 pygame.event.Event(
                     pygame.MOUSEBUTTONDOWN,
                     button=1,
-                    pos=position,
+                    pos=_pixel_for_tile(screen, game_state.map, grid_position),
                 ),
                 game_state,
                 screen,
             )
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(10, 10),
+            ),
+            game_state,
+            screen,
+        )
 
         self.assertEqual(len(game_state.towers), 1)
-        self.assertEqual(game_state.bandwidth, 100)
+        self.assertEqual(game_state.bandwidth, 150)
         self.assertTrue(game_state.tower_selected)
+
+    def test_clicking_occupied_tile_does_not_place_selected_tower(self):
+        game_state = create_game_state()
+        screen = pygame.Surface((900, 740))
+        starting_tower = game_state.towers[0]
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t),
+            game_state,
+            screen,
+        )
+
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=_pixel_for_tile(
+                    screen,
+                    game_state.map,
+                    STARTING_TOWER_POSITION,
+                ),
+            ),
+            game_state,
+            screen,
+        )
+
+        self.assertEqual(len(game_state.towers), 1)
+        self.assertEqual(game_state.bandwidth, 150)
+        self.assertIs(game_state.selected_tower, starting_tower)
+        self.assertFalse(game_state.tower_selected)
 
     def test_terminal_screen_clicks_return_replay_and_quit_actions(self):
         game_state = create_game_state()
@@ -199,7 +319,7 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(game_state.path, game_state.map.path)
         self.assertEqual(game_state.server_integrity, 10)
         self.assertEqual(game_state.max_server_integrity, 10)
-        self.assertEqual(game_state.bandwidth, 100)
+        self.assertEqual(game_state.bandwidth, 150)
         self.assertEqual(len(game_state.enemies), 1)
         self.assertEqual(len(game_state.pending_enemies), 19)
         self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 20)
@@ -240,6 +360,14 @@ class LogicTests(unittest.TestCase):
         enemy = game_state.enemies[0]
         self.assertEqual(enemy.enemy_type, "camo")
         self.assertEqual(enemy.health, 6)
+
+    def test_campaign_enemy_health_increases_by_one_each_wave(self):
+        with patch("Main.random.random", return_value=0.9):
+            wave_one_enemy = _create_enemy((0, 0), wave_number=1)
+            wave_two_enemy = _create_enemy((0, 0), wave_number=2)
+
+        self.assertEqual(wave_one_enemy.health, 6)
+        self.assertEqual(wave_two_enemy.health, 7)
 
     def test_hard_mode_doubles_health_for_every_enemy_type(self):
         cases = (
@@ -330,12 +458,19 @@ class LogicTests(unittest.TestCase):
             damage=2,
             tower_type=SCANNER_TOWER,
         )
+        sniper = Tower(
+            (0, 0),
+            range=float("inf"),
+            damage=8,
+            tower_type=SNIPER_TOWER,
+        )
         enemy = Enemy(game_state.path[0], health=20, enemy_type="camo")
         game_state.towers = [standard, scanner]
         game_state.enemies.append(enemy)
 
         self.assertFalse(can_tower_target(standard, enemy))
         self.assertTrue(can_tower_target(scanner, enemy))
+        self.assertFalse(can_tower_target(sniper, enemy))
 
         update_game(game_state, 0.5)
         self.assertEqual(enemy.health, 20)
@@ -399,14 +534,25 @@ class LogicTests(unittest.TestCase):
         game_state.pending_enemies.clear()
         update_game(game_state, 0)
 
-        self.assertTrue(start_next_wave(game_state))
+        with patch("Main.random.random", return_value=0.9):
+            self.assertTrue(start_next_wave(game_state))
 
         self.assertEqual(game_state.wave_number, 2)
         self.assertEqual(game_state.wave_enemy_count, WAVE_ENEMY_COUNTS[1])
         self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 24)
+        self.assertEqual(game_state.enemies[0].health, 7)
         self.assertEqual(game_state.towers, original_towers)
         self.assertEqual(game_state.bandwidth, 75)
         self.assertEqual(game_state.server_integrity, 2)
+
+        game_state.towers.clear()
+        game_state.spawn_timer = 0.75
+        with patch("Main.random.random", return_value=0.9):
+            update_game(game_state, 0)
+        self.assertEqual(
+            [enemy.health for enemy in game_state.enemies],
+            [7, 7],
+        )
 
     def test_final_wave_sets_victory_state(self):
         game_state = GameState()
@@ -547,7 +693,7 @@ class LogicTests(unittest.TestCase):
         self.assertFalse(defeated)
         self.assertEqual(enemy.health, 6)
         self.assertIn(enemy, game_state.enemies)
-        self.assertEqual(game_state.bandwidth, 100)
+        self.assertEqual(game_state.bandwidth, 150)
 
     def test_apply_damage_removes_enemy_when_health_reaches_zero(self):
         game_state = GameState()
@@ -560,7 +706,7 @@ class LogicTests(unittest.TestCase):
         self.assertTrue(defeated)
         self.assertEqual(enemy.health, 0)
         self.assertNotIn(enemy, game_state.enemies)
-        self.assertEqual(game_state.bandwidth, 110)
+        self.assertEqual(game_state.bandwidth, 160)
 
     def test_apply_damage_removes_enemy_when_health_drops_below_zero(self):
         game_state = GameState()
@@ -573,7 +719,7 @@ class LogicTests(unittest.TestCase):
         self.assertTrue(defeated)
         self.assertLessEqual(enemy.health, 0)
         self.assertNotIn(enemy, game_state.enemies)
-        self.assertEqual(game_state.bandwidth, 110)
+        self.assertEqual(game_state.bandwidth, 160)
 
     def test_check_server_status_reports_loss_at_zero_or_below(self):
         self.assertFalse(check_server_status(1))

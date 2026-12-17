@@ -2,14 +2,17 @@ import unittest
 
 import pygame
 
-from Main import create_game_state
+from Main import create_game_state, handle_input
 from entities import SCANNER_TOWER, SNIPER_TOWER, Enemy, Projectile, Tower
 from graphics import (
     CAMO_ENEMY_COLOR,
     PROJECTILE_COLOR,
+    POWER_MARKER_COLOR,
     SCANNER_TOWER_COLOR,
     SERVER_HEALTH_COLOR,
     SNIPER_TOWER_COLOR,
+    _board_geometry,
+    _tile_center,
     draw_game,
     game_over_button_action,
 )
@@ -26,6 +29,44 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, create_game_state())
 
         self.assertEqual(screen.get_size(), (900, 740))
+
+    def test_only_buildable_tiles_show_blue_power_markers(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+
+        draw_game(screen, game_state)
+
+        occupied_tiles = {tower.grid_position for tower in game_state.towers}
+        buildable_tile = next(
+            tile
+            for tile in game_state.map.buildable_tiles
+            if tile not in occupied_tiles
+        )
+        blank_tile = next(
+            (x, y)
+            for x in range(game_state.map.width)
+            for y in range(game_state.map.height)
+            if (x, y) not in game_state.map.path
+            and (x, y) not in game_state.map.buildable_tiles
+        )
+        left, top, tile_size = _board_geometry(screen.get_size(), game_state.map)
+        buildable_center = _tile_center(
+            buildable_tile, left, top, tile_size
+        )
+        blank_left = left + blank_tile[0] * tile_size
+        blank_top = top + blank_tile[1] * tile_size
+        marker_pixels = sum(
+            screen.get_at((x, y))[:3] == POWER_MARKER_COLOR
+            for x in range(buildable_center[0] - 8, buildable_center[0] + 9)
+            for y in range(buildable_center[1] - 10, buildable_center[1] + 10)
+        )
+        blank_marker_pixels = sum(
+            screen.get_at((x, y))[:3] == POWER_MARKER_COLOR
+            for x in range(blank_left, blank_left + tile_size)
+            for y in range(blank_top, blank_top + tile_size)
+        )
+        self.assertGreater(marker_pixels, 0)
+        self.assertEqual(blank_marker_pixels, 0)
 
     def test_draw_game_renders_orange_triangle_enemy(self):
         screen = pygame.Surface((900, 740))
@@ -70,6 +111,26 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, game_state)
 
         self.assertEqual(screen.get_at((87, 46))[:3], SCANNER_TOWER_COLOR)
+
+    def test_clicking_tower_draws_a_clipped_semitransparent_range_circle(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(153, 191),
+            ),
+            game_state,
+            screen,
+        )
+
+        draw_game(screen, game_state)
+
+        inside_range = screen.get_at((219, 191))[:3]
+        outside_range = screen.get_at((286, 191))[:3]
+        self.assertNotEqual(inside_range, (0, 0, 0))
+        self.assertEqual(outside_range, (0, 0, 0))
 
     def test_draw_game_renders_sniper_as_green_circle(self):
         screen = pygame.Surface((900, 740))

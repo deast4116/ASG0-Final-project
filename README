@@ -6,11 +6,16 @@ Roadmap plans
 
 10-wave campaign: starts at 20 enemies and increases by 4 enemies each wave, with progressively faster spawns. Towers, bandwidth, and server integrity carry between waves; press Space during intermission to continue.
 Tower visuals: projectile effects added; range indicators planned
-Camo enemies and Scanner tower added; standard towers can't target camo
+Camo enemies: only Scanner towers can target them; standard and Sniper towers cannot
+Standard towers cost 40 BW; Scanner towers cost 60 BW
+The player starts with 150 BW
 more towers
 make own map
 Hard mode unlocks after the campaign: enemies have double health and spawn endlessly
-Sniper tower: press S; costs 75 BW, has map-wide range, and fires every 2 seconds
+Sniper tower: press S; costs 90 BW, has map-wide range, and fires every 2 seconds
 The server starts with 10 health; its health bar shrinks when enemies leak through
+Clicking a tower shows its attack range as a semi-transparent circle
+Blue outlet markers identify randomly selected tiles where towers can be placed
+Enemy health increases by 1 HP per campaign wave
 map generator?
 Possible hero selection

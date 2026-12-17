@@ -16,6 +16,7 @@ from entities import (
     SCANNER_TOWER,
     SNIPER_TOWER,
     STANDARD_TOWER,
+    STARTING_TOWER_POSITION,
     TOTAL_WAVES,
     Enemy,
     GameState,
@@ -42,6 +43,7 @@ TRIANGLE_ENEMY_CHANCE = 1 / 3
 SPIKED_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 10
 SPIKED_ENEMY_CHANCE = 1 / 10
 CAMO_ENEMY_CHANCE = 1 / 6
+ENEMY_HEALTH_PER_WAVE = 1
 
 
 def _spawn_interval(game_state):
@@ -53,11 +55,17 @@ def _spawn_interval(game_state):
     return interval_start + (interval_end - interval_start) * progress
 
 
-def _create_enemy(path_position, is_final=False, health_multiplier=1):
+def _create_enemy(
+    path_position,
+    is_final=False,
+    health_multiplier=1,
+    wave_number=1,
+):
+    health_bonus = max(0, wave_number - 1) * ENEMY_HEALTH_PER_WAVE
     if is_final:
         return Enemy(
             path_position,
-            health=SPIKED_ENEMY_HEALTH * health_multiplier,
+            health=(SPIKED_ENEMY_HEALTH + health_bonus) * health_multiplier,
             enemy_type="spiked",
         )
 
@@ -65,29 +73,29 @@ def _create_enemy(path_position, is_final=False, health_multiplier=1):
     if roll < SPIKED_ENEMY_CHANCE:
         return Enemy(
             path_position,
-            health=SPIKED_ENEMY_HEALTH * health_multiplier,
+            health=(SPIKED_ENEMY_HEALTH + health_bonus) * health_multiplier,
             enemy_type="spiked",
         )
     if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE:
         return Enemy(
             path_position,
-            health=TRIANGLE_ENEMY_HEALTH * health_multiplier,
+            health=(TRIANGLE_ENEMY_HEALTH + health_bonus) * health_multiplier,
             enemy_type="triangle",
         )
     if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE + CAMO_ENEMY_CHANCE:
         return Enemy(
             path_position,
-            health=NORMAL_ENEMY_HEALTH * health_multiplier,
+            health=(NORMAL_ENEMY_HEALTH + health_bonus) * health_multiplier,
             enemy_type="camo",
         )
     return Enemy(
         path_position,
-        health=NORMAL_ENEMY_HEALTH * health_multiplier,
+        health=(NORMAL_ENEMY_HEALTH + health_bonus) * health_multiplier,
     )
 
 
 def handle_input(event, game_state, screen):
-    """Select a tower with T and place it on an available map tile."""
+    """Build towers with hotkeys or click existing towers to inspect range."""
     if game_state.status in ("won", "lost"):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             return game_over_button_action(
@@ -108,6 +116,7 @@ def handle_input(event, game_state, screen):
         }
         if event.key in tower_types_by_key:
             tower_type = tower_types_by_key[event.key]
+            game_state.selected_tower = None
             if game_state.bandwidth >= tower_cost(tower_type):
                 game_state.selected_tower_type = tower_type
                 game_state.tower_selected = True
@@ -115,13 +124,10 @@ def handle_input(event, game_state, screen):
                 game_state.tower_selected = False
         elif event.key == pygame.K_ESCAPE:
             game_state.tower_selected = False
+            game_state.selected_tower = None
         return
 
-    if (
-        event.type != pygame.MOUSEBUTTONDOWN
-        or event.button != 1
-        or not game_state.tower_selected
-    ):
+    if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
         return
 
     grid_position = grid_position_from_pixel(
@@ -130,6 +136,25 @@ def handle_input(event, game_state, screen):
         game_state.map,
     )
     if grid_position is None:
+        if not game_state.tower_selected:
+            game_state.selected_tower = None
+        return
+
+    clicked_tower = next(
+        (
+            tower
+            for tower in game_state.towers
+            if tower.grid_position == grid_position
+        ),
+        None,
+    )
+    if clicked_tower is not None:
+        game_state.selected_tower = clicked_tower
+        game_state.tower_selected = False
+        return
+
+    game_state.selected_tower = None
+    if not game_state.tower_selected:
         return
 
     occupied_tiles = [tower.grid_position for tower in game_state.towers]
@@ -176,6 +201,7 @@ def update_game(game_state, elapsed_time):
                 _create_enemy(
                     game_state.path[0],
                     health_multiplier=2,
+                    wave_number=game_state.wave_number,
                 )
             )
             game_state.spawn_timer -= game_state.next_spawn_interval
@@ -192,7 +218,11 @@ def update_game(game_state, elapsed_time):
             is_final_enemy = len(game_state.pending_enemies) == 1
             spawn_position = game_state.pending_enemies.pop(0)
             game_state.enemies.append(
-                _create_enemy(spawn_position, is_final=is_final_enemy)
+                _create_enemy(
+                    spawn_position,
+                    is_final=is_final_enemy,
+                    wave_number=game_state.wave_number,
+                )
             )
             game_state.spawn_timer -= spawn_interval
 
@@ -255,7 +285,9 @@ def _prepare_wave(game_state, wave_number):
     start_position = game_state.path[0]
     game_state.wave_number = wave_number
     game_state.wave_enemy_count = enemy_count
-    game_state.enemies = [_create_enemy(start_position)]
+    game_state.enemies = [
+        _create_enemy(start_position, wave_number=wave_number)
+    ]
     game_state.pending_enemies = [
         start_position for _ in range(enemy_count - 1)
     ]
@@ -303,7 +335,9 @@ def create_game_state(hard_mode=False, hard_mode_unlocked=False):
     game_map = create_default_map()
     game_state = GameState(game_map, server_integrity=10)
     game_state.hard_mode_unlocked = hard_mode or hard_mode_unlocked
-    game_state.towers.append(Tower((1, 2), range=2, damage=2))
+    game_state.towers.append(
+        Tower(STARTING_TOWER_POSITION, range=2, damage=2)
+    )
     if hard_mode:
         _prepare_hard_mode(game_state)
     else:

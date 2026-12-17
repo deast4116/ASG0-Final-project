@@ -4,7 +4,7 @@ from math import cos, hypot, pi, sin
 
 import pygame
 
-from Logic import SNIPER_TOWER_COST, TOWER_COST
+from Logic import SCANNER_TOWER_COST, SNIPER_TOWER_COST, TOWER_COST
 from entities import SCANNER_TOWER, SNIPER_TOWER
 
 
@@ -17,6 +17,7 @@ PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
 SCANNER_TOWER_COLOR = (80, 220, 165)
 SNIPER_TOWER_COLOR = (50, 220, 80)
+POWER_MARKER_COLOR = (45, 145, 255)
 SERVER_HEALTH_COLOR = (65, 220, 90)
 SERVER_HEALTH_BACKGROUND = (75, 35, 35)
 PROJECTILE_COLOR = (190, 245, 255)
@@ -42,6 +43,20 @@ def _tile_center(grid_position, left, top, tile_size):
         left + x * tile_size + tile_size // 2,
         top + y * tile_size + tile_size // 2,
     )
+
+
+def _draw_power_marker(screen, center, tile_size):
+    line_height = max(8, int(tile_size * 0.24))
+    line_offset = max(2, line_height // 4)
+    line_width = max(2, tile_size // 32)
+    for offset in (-line_offset, line_offset):
+        pygame.draw.line(
+            screen,
+            POWER_MARKER_COLOR,
+            (center[0] + offset, center[1] - line_height // 2),
+            (center[0] + offset, center[1] + line_height // 2),
+            line_width,
+        )
 
 
 def _board_geometry(screen_size, game_map):
@@ -159,6 +174,15 @@ def draw_game(screen, game_state):
             max(1, int(tile_size * 0.28)),
         )
 
+    occupied_tiles = {tower.grid_position for tower in game_state.towers}
+    for grid_position in game_map.buildable_tiles:
+        if grid_position not in occupied_tiles:
+            _draw_power_marker(
+                screen,
+                _tile_center(grid_position, left, top, tile_size),
+                tile_size,
+            )
+
     if game_map.path:
         server_center = _tile_center(game_map.path[-1], left, top, tile_size)
         server_size = max(8, int(tile_size * 0.5))
@@ -193,6 +217,48 @@ def draw_game(screen, game_state):
             )
             pygame.draw.rect(screen, SERVER_HEALTH_COLOR, fill_rect)
         pygame.draw.rect(screen, GRID_LINE, health_bar, 1)
+
+    if game_state.selected_tower is not None:
+        tower_center = _tile_center(
+            game_state.selected_tower.grid_position,
+            left,
+            top,
+            tile_size,
+        )
+        board_width = tile_size * game_map.width
+        board_height = tile_size * game_map.height
+        local_center = (tower_center[0] - left, tower_center[1] - top)
+        if game_state.selected_tower.range == float("inf"):
+            radius = max(
+                hypot(local_center[0] - corner_x, local_center[1] - corner_y)
+                for corner_x, corner_y in (
+                    (0, 0),
+                    (board_width, 0),
+                    (0, board_height),
+                    (board_width, board_height),
+                )
+            )
+        else:
+            radius = round(game_state.selected_tower.range * tile_size)
+
+        range_overlay = pygame.Surface(
+            (board_width, board_height),
+            pygame.SRCALPHA,
+        )
+        pygame.draw.circle(
+            range_overlay,
+            (100, 180, 255, 42),
+            local_center,
+            radius,
+        )
+        pygame.draw.circle(
+            range_overlay,
+            (130, 205, 255, 150),
+            local_center,
+            radius,
+            2,
+        )
+        screen.blit(range_overlay, (left, top))
 
     for tower in game_state.towers:
         center = _tile_center(tower.grid_position, left, top, tile_size)
@@ -351,7 +417,7 @@ def draw_game(screen, game_state):
         instructions = f"{tower_name} selected: click an open tile (Esc cancels)"
     else:
         instructions = (
-            f"T: Standard {TOWER_COST} BW | C: Scanner {TOWER_COST} BW "
+            f"T: Standard {TOWER_COST} BW | C: Scanner {SCANNER_TOWER_COST} BW "
             f"| S: Sniper {SNIPER_TOWER_COST} BW (global, slow)"
         )
     instruction_font = pygame.font.Font(None, 22)

@@ -5,8 +5,9 @@ from math import hypot
 from entities import SCANNER_TOWER, SNIPER_TOWER, STANDARD_TOWER
 
 
-TOWER_COST = 25
-SNIPER_TOWER_COST = 75
+TOWER_COST = 40
+SCANNER_TOWER_COST = 60
+SNIPER_TOWER_COST = 90
 ENEMY_BANDWIDTH_REWARD = 10
 
 
@@ -40,7 +41,9 @@ def tower_cost(tower_type):
     """Return the price for a tower type."""
     if tower_type == SNIPER_TOWER:
         return SNIPER_TOWER_COST
-    if tower_type in (STANDARD_TOWER, SCANNER_TOWER):
+    if tower_type == SCANNER_TOWER:
+        return SCANNER_TOWER_COST
+    if tower_type == STANDARD_TOWER:
         return TOWER_COST
     raise ValueError(f"Unknown tower type: {tower_type}")
 
@@ -59,10 +62,7 @@ def enemy_is_in_range(tower, enemy):
 
 def can_tower_target(tower, enemy):
     """Return whether a tower type can attack the given enemy type."""
-    return enemy.enemy_type != "camo" or tower.tower_type in (
-        SCANNER_TOWER,
-        SNIPER_TOWER,
-    )
+    return enemy.enemy_type != "camo" or tower.tower_type == SCANNER_TOWER
 
 
 def apply_damage(tower, enemy, game_state):
