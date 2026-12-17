@@ -32,6 +32,8 @@ MOVE_INTERVAL = 0.5
 SPAWN_INTERVAL_START = 0.75
 SPAWN_INTERVAL_END = 0.35
 WAVE_ENEMY_COUNTS = (20, 24, 28, 32, 36, 40, 44, 48, 52, 56)
+HARD_MODE_SPAWN_INTERVAL_MIN = 0.25
+HARD_MODE_SPAWN_INTERVAL_MAX = 0.55
 NORMAL_ENEMY_HEALTH = 6
 TRIANGLE_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 2
 TRIANGLE_ENEMY_CHANCE = 1 / 3
@@ -49,11 +51,11 @@ def _spawn_interval(game_state):
     return interval_start + (interval_end - interval_start) * progress
 
 
-def _create_enemy(path_position, is_final=False):
+def _create_enemy(path_position, is_final=False, health_multiplier=1):
     if is_final:
         return Enemy(
             path_position,
-            health=SPIKED_ENEMY_HEALTH,
+            health=SPIKED_ENEMY_HEALTH * health_multiplier,
             enemy_type="spiked",
         )
 
@@ -61,25 +63,36 @@ def _create_enemy(path_position, is_final=False):
     if roll < SPIKED_ENEMY_CHANCE:
         return Enemy(
             path_position,
-            health=SPIKED_ENEMY_HEALTH,
+            health=SPIKED_ENEMY_HEALTH * health_multiplier,
             enemy_type="spiked",
         )
     if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE:
         return Enemy(
             path_position,
-            health=TRIANGLE_ENEMY_HEALTH,
+            health=TRIANGLE_ENEMY_HEALTH * health_multiplier,
             enemy_type="triangle",
         )
     if roll < SPIKED_ENEMY_CHANCE + TRIANGLE_ENEMY_CHANCE + CAMO_ENEMY_CHANCE:
-        return Enemy(path_position, health=NORMAL_ENEMY_HEALTH, enemy_type="camo")
-    return Enemy(path_position, health=NORMAL_ENEMY_HEALTH)
+        return Enemy(
+            path_position,
+            health=NORMAL_ENEMY_HEALTH * health_multiplier,
+            enemy_type="camo",
+        )
+    return Enemy(
+        path_position,
+        health=NORMAL_ENEMY_HEALTH * health_multiplier,
+    )
 
 
 def handle_input(event, game_state, screen):
     """Select a tower with T and place it on an available map tile."""
     if game_state.status in ("won", "lost"):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            return game_over_button_action(event.pos, screen.get_size())
+            return game_over_button_action(
+                event.pos,
+                screen.get_size(),
+                game_state.hard_mode_unlocked,
+            )
         return None
 
     if event.type == pygame.KEYDOWN:
@@ -129,7 +142,7 @@ def handle_input(event, game_state, screen):
 
 
 def update_game(game_state, elapsed_time):
-    """Advance the round and return whether it has reached a terminal state."""
+    """Advance gameplay and return whether a wave or game state has ended."""
     if game_state.status != "running":
         return True
 
@@ -146,17 +159,31 @@ def update_game(game_state, elapsed_time):
     ]
 
     game_state.spawn_timer += elapsed_time
-    while (
-        game_state.pending_enemies
-        and game_state.spawn_timer >= _spawn_interval(game_state)
-    ):
-        spawn_interval = _spawn_interval(game_state)
-        is_final_enemy = len(game_state.pending_enemies) == 1
-        spawn_position = game_state.pending_enemies.pop(0)
-        game_state.enemies.append(
-            _create_enemy(spawn_position, is_final=is_final_enemy)
-        )
-        game_state.spawn_timer -= spawn_interval
+    if game_state.hard_mode:
+        while game_state.spawn_timer >= game_state.next_spawn_interval:
+            game_state.enemies.append(
+                _create_enemy(
+                    game_state.path[0],
+                    health_multiplier=2,
+                )
+            )
+            game_state.spawn_timer -= game_state.next_spawn_interval
+            game_state.next_spawn_interval = random.uniform(
+                HARD_MODE_SPAWN_INTERVAL_MIN,
+                HARD_MODE_SPAWN_INTERVAL_MAX,
+            )
+    else:
+        while (
+            game_state.pending_enemies
+            and game_state.spawn_timer >= _spawn_interval(game_state)
+        ):
+            spawn_interval = _spawn_interval(game_state)
+            is_final_enemy = len(game_state.pending_enemies) == 1
+            spawn_position = game_state.pending_enemies.pop(0)
+            game_state.enemies.append(
+                _create_enemy(spawn_position, is_final=is_final_enemy)
+            )
+            game_state.spawn_timer -= spawn_interval
 
     for tower in game_state.towers:
         tower.attack_timer += elapsed_time
@@ -193,19 +220,26 @@ def update_game(game_state, elapsed_time):
                 game_state.status = "lost"
                 return True
 
-    if not game_state.enemies and not game_state.pending_enemies:
+    if (
+        not game_state.hard_mode
+        and not game_state.enemies
+        and not game_state.pending_enemies
+    ):
         game_state.projectiles.clear()
         game_state.status = (
             "won"
             if game_state.wave_number == TOTAL_WAVES
             else "intermission"
         )
+        if game_state.status == "won":
+            game_state.hard_mode_unlocked = True
         return True
 
     return False
 
 
 def _prepare_wave(game_state, wave_number):
+    game_state.hard_mode = False
     enemy_count = WAVE_ENEMY_COUNTS[wave_number - 1]
     start_position = game_state.path[0]
     game_state.wave_number = wave_number
@@ -217,6 +251,25 @@ def _prepare_wave(game_state, wave_number):
     game_state.spawn_timer = 0
     game_state.update_timer = 0
     game_state.projectiles.clear()
+    game_state.status = "running"
+    for tower in game_state.towers:
+        tower.attack_timer = 0
+
+
+def _prepare_hard_mode(game_state):
+    game_state.hard_mode = True
+    game_state.hard_mode_unlocked = True
+    game_state.wave_number = 0
+    game_state.wave_enemy_count = 0
+    game_state.enemies = []
+    game_state.pending_enemies = []
+    game_state.spawn_timer = 0
+    game_state.update_timer = 0
+    game_state.projectiles.clear()
+    game_state.next_spawn_interval = random.uniform(
+        HARD_MODE_SPAWN_INTERVAL_MIN,
+        HARD_MODE_SPAWN_INTERVAL_MAX,
+    )
     game_state.status = "running"
     for tower in game_state.towers:
         tower.attack_timer = 0
@@ -234,12 +287,16 @@ def start_next_wave(game_state):
     return True
 
 
-def create_game_state():
+def create_game_state(hard_mode=False, hard_mode_unlocked=False):
     """Create the starting map, enemy, tower, and server state."""
     game_map = create_default_map()
     game_state = GameState(game_map, server_integrity=3)
+    game_state.hard_mode_unlocked = hard_mode or hard_mode_unlocked
     game_state.towers.append(Tower((1, 2), range=2, damage=2))
-    _prepare_wave(game_state, 1)
+    if hard_mode:
+        _prepare_hard_mode(game_state)
+    else:
+        _prepare_wave(game_state, 1)
     return game_state
 
 
@@ -262,7 +319,15 @@ def main():
                 if action == "quit":
                     running = False
                 elif action == "replay":
-                    game_state = create_game_state()
+                    game_state = create_game_state(
+                        hard_mode=game_state.hard_mode,
+                        hard_mode_unlocked=game_state.hard_mode_unlocked,
+                    )
+                elif action == "hard_mode":
+                    game_state = create_game_state(
+                        hard_mode=True,
+                        hard_mode_unlocked=True,
+                    )
 
         if running and game_state.status == "running":
             update_game(game_state, elapsed_time)

@@ -102,4 +102,7 @@ class GameState:
         self.wave_number = 1
         self.wave_enemy_count = 0
         self.total_waves = TOTAL_WAVES
+        self.hard_mode = False
+        self.hard_mode_unlocked = False
+        self.next_spawn_interval = 0
         self.status = "running"

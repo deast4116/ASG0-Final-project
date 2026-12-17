@@ -16,6 +16,7 @@ from Logic import (
 )
 from Main import (
     WAVE_ENEMY_COUNTS,
+    _create_enemy,
     create_game_state,
     handle_input,
     start_next_wave,
@@ -210,6 +211,21 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(enemy.enemy_type, "camo")
         self.assertEqual(enemy.health, 6)
 
+    def test_hard_mode_doubles_health_for_every_enemy_type(self):
+        cases = (
+            (0.05, "spiked", 120),
+            (0.2, "triangle", 24),
+            (0.5, "camo", 12),
+            (0.9, "normal", 12),
+        )
+        for roll, enemy_type, expected_health in cases:
+            with self.subTest(enemy_type=enemy_type):
+                with patch("Main.random.random", return_value=roll):
+                    enemy = _create_enemy((0, 0), health_multiplier=2)
+
+                self.assertEqual(enemy.enemy_type, enemy_type)
+                self.assertEqual(enemy.health, expected_health)
+
     def test_last_enemy_spawned_is_always_spiked(self):
         game_state = GameState()
         game_state.pending_enemies = [game_state.path[0]]
@@ -350,6 +366,44 @@ class LogicTests(unittest.TestCase):
 
         self.assertTrue(update_game(game_state, 0))
         self.assertEqual(game_state.status, "won")
+        self.assertTrue(game_state.hard_mode_unlocked)
+
+    def test_hard_mode_spawns_endlessly_with_randomized_intervals(self):
+        with (
+            patch("Main.random.uniform", return_value=0.25) as interval_roll,
+            patch("Main.random.random", return_value=0.9),
+        ):
+            game_state = create_game_state(hard_mode=True)
+            self.assertTrue(game_state.hard_mode)
+            self.assertTrue(game_state.hard_mode_unlocked)
+            self.assertEqual(game_state.pending_enemies, [])
+
+            update_game(game_state, 0.25)
+            update_game(game_state, 0.25)
+            update_game(game_state, 0.25)
+
+        self.assertEqual(len(game_state.enemies), 3)
+        self.assertEqual(game_state.status, "running")
+        self.assertEqual(interval_roll.call_count, 4)
+        self.assertTrue(all(enemy.health <= 12 for enemy in game_state.enemies))
+
+    def test_hard_mode_button_starts_hard_mode(self):
+        game_state = create_game_state()
+        game_state.status = "won"
+        game_state.hard_mode_unlocked = True
+        screen = pygame.Surface((900, 740))
+
+        action = handle_input(
+            pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN,
+                button=1,
+                pos=(450, 467),
+            ),
+            game_state,
+            screen,
+        )
+
+        self.assertEqual(action, "hard_mode")
 
     def test_space_starts_the_next_wave(self):
         game_state = create_game_state()

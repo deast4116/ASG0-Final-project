@@ -94,8 +94,25 @@ def _terminal_button_rects(screen_size):
     }
 
 
-def game_over_button_action(pixel_position, screen_size):
-    """Return replay or quit when a terminal-screen button is clicked."""
+def _hard_mode_button_rect(screen_size):
+    screen_width, screen_height = screen_size
+    button_y = (screen_height - HUD_HEIGHT) // 2 + 60 + BUTTON_HEIGHT + 12
+    return pygame.Rect(
+        screen_width // 2 - BUTTON_WIDTH // 2,
+        button_y,
+        BUTTON_WIDTH,
+        BUTTON_HEIGHT,
+    )
+
+
+def game_over_button_action(pixel_position, screen_size, hard_mode_unlocked=False):
+    """Return the action for a clicked terminal-screen button."""
+    if (
+        hard_mode_unlocked
+        and _hard_mode_button_rect(screen_size).collidepoint(pixel_position)
+    ):
+        return "hard_mode"
+
     for action, button_rect in _terminal_button_rects(screen_size).items():
         if button_rect.collidepoint(pixel_position):
             return action
@@ -224,6 +241,9 @@ def draw_game(screen, game_state):
         elif game_state.status == "won":
             message = "ALL WAVES CLEARED"
             message_color = WIN_COLOR
+        elif game_state.hard_mode:
+            message = "HARD MODE OVER"
+            message_color = LOSS_COLOR
         else:
             message = "SERVER LOST"
             message_color = LOSS_COLOR
@@ -245,6 +265,12 @@ def draw_game(screen, game_state):
                 "replay": REPLAY_BUTTON_COLOR,
                 "quit": QUIT_BUTTON_COLOR,
             }
+            if game_state.hard_mode_unlocked:
+                buttons["hard_mode"] = _hard_mode_button_rect(screen.get_size())
+                button_labels["hard_mode"] = (
+                    "Retry Hard" if game_state.hard_mode else "Hard Mode"
+                )
+                button_colors["hard_mode"] = (105, 65, 155)
             button_font = pygame.font.Font(None, 28)
             for action, button_rect in buttons.items():
                 pygame.draw.rect(screen, button_colors[action], button_rect)
@@ -255,14 +281,33 @@ def draw_game(screen, game_state):
     pygame.draw.line(screen, GRID_LINE, (0, hud_top), (screen_width, hud_top), 1)
     font = pygame.font.Font(None, 26)
     status_text = (
-        f"Wave: {game_state.wave_number}/{game_state.total_waves}     "
-        f"Bandwidth: {game_state.bandwidth}     "
-        f"Server: {game_state.server_integrity}"
+        (
+            "HARD MODE (ENDLESS)     "
+            if game_state.hard_mode
+            else f"Wave: {game_state.wave_number}/{game_state.total_waves}     "
+        )
+        + f"Bandwidth: {game_state.bandwidth}     "
+        + f"Server: {game_state.server_integrity}"
     )
     if game_state.status in ("won", "lost"):
-        instructions = "Click Replay to start again or Quit to close"
+        if game_state.hard_mode_unlocked:
+            instructions = "Replay, Hard Mode, or Quit"
+        else:
+            instructions = "Click Replay to start again or Quit to close"
     elif game_state.status == "intermission":
-        instructions = "Space: Next wave | T: Standard | C: Scanner | click to place"
+        if game_state.tower_selected:
+            tower_name = (
+                "Scanner tower"
+                if game_state.selected_tower_type == SCANNER_TOWER
+                else "Standard tower"
+            )
+            instructions = (
+                f"{tower_name} selected: click to place | Space: Next wave"
+            )
+        else:
+            instructions = (
+                "Space: Next wave | T: Standard | C: Scanner | click to place"
+            )
     elif game_state.tower_selected:
         tower_name = (
             "Scanner tower"

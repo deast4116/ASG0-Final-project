@@ -6,9 +6,9 @@ Roadmap plans
 
 10-wave campaign: starts at 20 enemies and increases by 4 enemies each wave, with progressively faster spawns. Towers, bandwidth, and server integrity carry between waves; press Space during intermission to continue.
 Tower visuals: projectile effects added; range indicators planned
-Camo enemies and Scanner tower added; standard towers cannot target camo
+Camo enemies and Scanner tower added; standard towers can't target camo
 more towers
 make own map
-new game plus / hard mode
+Hard mode unlocks after the campaign: enemies have double health and spawn endlessly
 map generator?
 Possible hero selection

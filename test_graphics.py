@@ -90,6 +90,15 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(game_over_button_action((532, 407), screen_size), "quit")
         self.assertIsNone(game_over_button_action((100, 100), screen_size))
 
+    def test_hard_mode_button_is_only_available_after_unlock(self):
+        screen_size = (900, 740)
+
+        self.assertIsNone(game_over_button_action((450, 467), screen_size))
+        self.assertEqual(
+            game_over_button_action((450, 467), screen_size, True),
+            "hard_mode",
+        )
+
     def test_draw_game_renders_terminal_buttons(self):
         screen = pygame.Surface((900, 740))
         game_state = create_game_state()
