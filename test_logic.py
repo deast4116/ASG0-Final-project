@@ -14,10 +14,17 @@ from Logic import (
     check_server_status,
     enemy_is_in_range,
 )
-from Main import create_game_state, handle_input, update_game
+from Main import (
+    WAVE_ENEMY_COUNTS,
+    create_game_state,
+    handle_input,
+    start_next_wave,
+    update_game,
+)
 from entities import (
     SCANNER_TOWER,
     STANDARD_TOWER,
+    TOTAL_WAVES,
     Enemy,
     GameMap,
     GameState,
@@ -165,6 +172,8 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(len(game_state.enemies), 1)
         self.assertEqual(len(game_state.pending_enemies), 19)
         self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 20)
+        self.assertEqual(game_state.wave_number, 1)
+        self.assertEqual(game_state.wave_enemy_count, WAVE_ENEMY_COUNTS[0])
         self.assertEqual(len(game_state.towers), 1)
         self.assertTrue(
             all(position == game_state.path[0] for position in game_state.pending_enemies)
@@ -310,11 +319,51 @@ class LogicTests(unittest.TestCase):
 
         self.assertEqual(game_state.projectiles, [])
 
-    def test_empty_round_sets_win_state(self):
+    def test_clearing_a_wave_enters_intermission(self):
         game_state = GameState()
 
         self.assertTrue(update_game(game_state, 0))
+        self.assertEqual(game_state.status, "intermission")
+
+    def test_next_wave_preserves_progress_and_increases_enemy_count(self):
+        game_state = create_game_state()
+        original_towers = list(game_state.towers)
+        game_state.bandwidth = 75
+        game_state.server_integrity = 2
+        game_state.enemies.clear()
+        game_state.pending_enemies.clear()
+        update_game(game_state, 0)
+
+        self.assertTrue(start_next_wave(game_state))
+
+        self.assertEqual(game_state.wave_number, 2)
+        self.assertEqual(game_state.wave_enemy_count, WAVE_ENEMY_COUNTS[1])
+        self.assertEqual(len(game_state.enemies) + len(game_state.pending_enemies), 24)
+        self.assertEqual(game_state.towers, original_towers)
+        self.assertEqual(game_state.bandwidth, 75)
+        self.assertEqual(game_state.server_integrity, 2)
+
+    def test_final_wave_sets_victory_state(self):
+        game_state = GameState()
+        game_state.wave_number = TOTAL_WAVES
+        game_state.wave_enemy_count = WAVE_ENEMY_COUNTS[-1]
+
+        self.assertTrue(update_game(game_state, 0))
         self.assertEqual(game_state.status, "won")
+
+    def test_space_starts_the_next_wave(self):
+        game_state = create_game_state()
+        game_state.status = "intermission"
+        screen = pygame.Surface((900, 740))
+
+        handle_input(
+            pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE),
+            game_state,
+            screen,
+        )
+
+        self.assertEqual(game_state.wave_number, 2)
+        self.assertEqual(game_state.status, "running")
 
     def test_round_enemy_takes_three_tower_hits_to_defeat(self):
         game_state = GameState()

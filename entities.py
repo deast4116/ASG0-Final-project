@@ -2,6 +2,7 @@
 
 GRID_WIDTH = 12
 GRID_HEIGHT = 9
+TOTAL_WAVES = 10
 STANDARD_TOWER = "standard"
 SCANNER_TOWER = "scanner"
 STANDARD_TOWER_ATTACK_INTERVAL = 0.5
@@ -98,4 +99,7 @@ class GameState:
         self.spawn_timer = 0
         self.tower_selected = False
         self.selected_tower_type = STANDARD_TOWER
+        self.wave_number = 1
+        self.wave_enemy_count = 0
+        self.total_waves = TOTAL_WAVES
         self.status = "running"

@@ -99,6 +99,15 @@ class GraphicsTests(unittest.TestCase):
 
         self.assertEqual(screen.get_size(), (900, 740))
 
+    def test_draw_game_renders_wave_intermission(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+        game_state.status = "intermission"
+
+        draw_game(screen, game_state)
+
+        self.assertEqual(screen.get_size(), (900, 740))
+
 
 if __name__ == "__main__":
     unittest.main()

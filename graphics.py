@@ -217,9 +217,16 @@ def draw_game(screen, game_state):
         pygame.draw.circle(screen, PROJECTILE_TRAIL_COLOR, current, 5)
         pygame.draw.circle(screen, PROJECTILE_COLOR, current, 2)
 
-    if game_state.status in ("won", "lost"):
-        message = "ROUND WON" if game_state.status == "won" else "SERVER LOST"
-        message_color = WIN_COLOR if game_state.status == "won" else LOSS_COLOR
+    if game_state.status in ("won", "lost", "intermission"):
+        if game_state.status == "intermission":
+            message = f"WAVE {game_state.wave_number} COMPLETE"
+            message_color = WIN_COLOR
+        elif game_state.status == "won":
+            message = "ALL WAVES CLEARED"
+            message_color = WIN_COLOR
+        else:
+            message = "SERVER LOST"
+            message_color = LOSS_COLOR
         message_surface = pygame.font.Font(None, 52).render(
             message,
             True,
@@ -231,27 +238,31 @@ def draw_game(screen, game_state):
         pygame.draw.rect(screen, BACKGROUND, message_rect.inflate(24, 18))
         screen.blit(message_surface, message_rect)
 
-        buttons = _terminal_button_rects(screen.get_size())
-        button_labels = {"replay": "Replay", "quit": "Quit"}
-        button_colors = {
-            "replay": REPLAY_BUTTON_COLOR,
-            "quit": QUIT_BUTTON_COLOR,
-        }
-        button_font = pygame.font.Font(None, 28)
-        for action, button_rect in buttons.items():
-            pygame.draw.rect(screen, button_colors[action], button_rect)
-            label = button_font.render(button_labels[action], True, TEXT_COLOR)
-            screen.blit(label, label.get_rect(center=button_rect.center))
+        if game_state.status in ("won", "lost"):
+            buttons = _terminal_button_rects(screen.get_size())
+            button_labels = {"replay": "Replay", "quit": "Quit"}
+            button_colors = {
+                "replay": REPLAY_BUTTON_COLOR,
+                "quit": QUIT_BUTTON_COLOR,
+            }
+            button_font = pygame.font.Font(None, 28)
+            for action, button_rect in buttons.items():
+                pygame.draw.rect(screen, button_colors[action], button_rect)
+                label = button_font.render(button_labels[action], True, TEXT_COLOR)
+                screen.blit(label, label.get_rect(center=button_rect.center))
 
     hud_top = screen_height - HUD_HEIGHT
     pygame.draw.line(screen, GRID_LINE, (0, hud_top), (screen_width, hud_top), 1)
     font = pygame.font.Font(None, 26)
     status_text = (
+        f"Wave: {game_state.wave_number}/{game_state.total_waves}     "
         f"Bandwidth: {game_state.bandwidth}     "
         f"Server: {game_state.server_integrity}"
     )
-    if game_state.status != "running":
+    if game_state.status in ("won", "lost"):
         instructions = "Click Replay to start again or Quit to close"
+    elif game_state.status == "intermission":
+        instructions = "Space: Next wave | T: Standard | C: Scanner | click to place"
     elif game_state.tower_selected:
         tower_name = (
             "Scanner tower"

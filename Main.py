@@ -15,6 +15,7 @@ from Logic import (
 from entities import (
     SCANNER_TOWER,
     STANDARD_TOWER,
+    TOTAL_WAVES,
     Enemy,
     GameState,
     Projectile,
@@ -30,7 +31,7 @@ from graphics import (
 MOVE_INTERVAL = 0.5
 SPAWN_INTERVAL_START = 0.75
 SPAWN_INTERVAL_END = 0.35
-ROUND_ENEMY_COUNT = 20
+WAVE_ENEMY_COUNTS = (20, 24, 28, 32, 36, 40, 44, 48, 52, 56)
 NORMAL_ENEMY_HEALTH = 6
 TRIANGLE_ENEMY_HEALTH = NORMAL_ENEMY_HEALTH * 2
 TRIANGLE_ENEMY_CHANCE = 1 / 3
@@ -40,11 +41,12 @@ CAMO_ENEMY_CHANCE = 1 / 6
 
 
 def _spawn_interval(game_state):
-    spawned_count = ROUND_ENEMY_COUNT - len(game_state.pending_enemies)
-    progress = (spawned_count - 1) / (ROUND_ENEMY_COUNT - 2)
-    return SPAWN_INTERVAL_START + (
-        SPAWN_INTERVAL_END - SPAWN_INTERVAL_START
-    ) * progress
+    spawned_count = game_state.wave_enemy_count - len(game_state.pending_enemies)
+    progress = (spawned_count - 1) / (game_state.wave_enemy_count - 2)
+    wave_progress = game_state.wave_number - 1
+    interval_start = max(0.55, SPAWN_INTERVAL_START - wave_progress * 0.02)
+    interval_end = max(0.18, SPAWN_INTERVAL_END - wave_progress * 0.015)
+    return interval_start + (interval_end - interval_start) * progress
 
 
 def _create_enemy(path_position, is_final=False):
@@ -75,12 +77,15 @@ def _create_enemy(path_position, is_final=False):
 
 def handle_input(event, game_state, screen):
     """Select a tower with T and place it on an available map tile."""
-    if game_state.status != "running":
+    if game_state.status in ("won", "lost"):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             return game_over_button_action(event.pos, screen.get_size())
         return None
 
     if event.type == pygame.KEYDOWN:
+        if game_state.status == "intermission" and event.key == pygame.K_SPACE:
+            start_next_wave(game_state)
+            return
         if event.key in (pygame.K_t, pygame.K_c) and game_state.bandwidth >= TOWER_COST:
             game_state.selected_tower_type = (
                 SCANNER_TOWER if event.key == pygame.K_c else STANDARD_TOWER
@@ -189,22 +194,52 @@ def update_game(game_state, elapsed_time):
                 return True
 
     if not game_state.enemies and not game_state.pending_enemies:
-        game_state.status = "won"
+        game_state.projectiles.clear()
+        game_state.status = (
+            "won"
+            if game_state.wave_number == TOTAL_WAVES
+            else "intermission"
+        )
         return True
 
     return False
+
+
+def _prepare_wave(game_state, wave_number):
+    enemy_count = WAVE_ENEMY_COUNTS[wave_number - 1]
+    start_position = game_state.path[0]
+    game_state.wave_number = wave_number
+    game_state.wave_enemy_count = enemy_count
+    game_state.enemies = [_create_enemy(start_position)]
+    game_state.pending_enemies = [
+        start_position for _ in range(enemy_count - 1)
+    ]
+    game_state.spawn_timer = 0
+    game_state.update_timer = 0
+    game_state.projectiles.clear()
+    game_state.status = "running"
+    for tower in game_state.towers:
+        tower.attack_timer = 0
+
+
+def start_next_wave(game_state):
+    """Start the next wave after an intermission; return whether it started."""
+    if (
+        game_state.status != "intermission"
+        or game_state.wave_number >= TOTAL_WAVES
+    ):
+        return False
+
+    _prepare_wave(game_state, game_state.wave_number + 1)
+    return True
 
 
 def create_game_state():
     """Create the starting map, enemy, tower, and server state."""
     game_map = create_default_map()
     game_state = GameState(game_map, server_integrity=3)
-    start_position = game_state.path[0]
-    game_state.enemies.append(_create_enemy(start_position))
-    game_state.pending_enemies.extend(
-        [start_position for _ in range(ROUND_ENEMY_COUNT - 1)]
-    )
     game_state.towers.append(Tower((1, 2), range=2, damage=2))
+    _prepare_wave(game_state, 1)
     return game_state
 
 
