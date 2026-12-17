@@ -197,7 +197,8 @@ class LogicTests(unittest.TestCase):
 
         self.assertIsNotNone(game_state.map)
         self.assertEqual(game_state.path, game_state.map.path)
-        self.assertEqual(game_state.server_integrity, 3)
+        self.assertEqual(game_state.server_integrity, 10)
+        self.assertEqual(game_state.max_server_integrity, 10)
         self.assertEqual(game_state.bandwidth, 100)
         self.assertEqual(len(game_state.enemies), 1)
         self.assertEqual(len(game_state.pending_enemies), 19)

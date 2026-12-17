@@ -8,6 +8,7 @@ from graphics import (
     CAMO_ENEMY_COLOR,
     PROJECTILE_COLOR,
     SCANNER_TOWER_COLOR,
+    SERVER_HEALTH_COLOR,
     SNIPER_TOWER_COLOR,
     draw_game,
     game_over_button_action,
@@ -80,6 +81,20 @@ class GraphicsTests(unittest.TestCase):
         draw_game(screen, game_state)
 
         self.assertEqual(screen.get_at((87, 59))[:3], SNIPER_TOWER_COLOR)
+
+    def test_server_health_bar_shrinks_when_integrity_is_lost(self):
+        screen = pygame.Surface((900, 740))
+        game_state = create_game_state()
+
+        draw_game(screen, game_state)
+        full_bar_pixel = screen.get_at((835, 234))[:3]
+
+        game_state.server_integrity = 5
+        draw_game(screen, game_state)
+        shortened_bar_pixel = screen.get_at((835, 234))[:3]
+
+        self.assertEqual(full_bar_pixel, SERVER_HEALTH_COLOR)
+        self.assertNotEqual(shortened_bar_pixel, SERVER_HEALTH_COLOR)
 
     def test_draw_game_renders_projectile_between_tower_and_target(self):
         screen = pygame.Surface((900, 740))

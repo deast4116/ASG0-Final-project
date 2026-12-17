@@ -301,7 +301,7 @@ def start_next_wave(game_state):
 def create_game_state(hard_mode=False, hard_mode_unlocked=False):
     """Create the starting map, enemy, tower, and server state."""
     game_map = create_default_map()
-    game_state = GameState(game_map, server_integrity=3)
+    game_state = GameState(game_map, server_integrity=10)
     game_state.hard_mode_unlocked = hard_mode or hard_mode_unlocked
     game_state.towers.append(Tower((1, 2), range=2, damage=2))
     if hard_mode:

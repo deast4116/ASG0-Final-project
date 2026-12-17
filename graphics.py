@@ -17,6 +17,8 @@ PATH_COLOR = (145, 145, 145)
 TOWER_COLOR = (50, 150, 255)
 SCANNER_TOWER_COLOR = (80, 220, 165)
 SNIPER_TOWER_COLOR = (50, 220, 80)
+SERVER_HEALTH_COLOR = (65, 220, 90)
+SERVER_HEALTH_BACKGROUND = (75, 35, 35)
 PROJECTILE_COLOR = (190, 245, 255)
 PROJECTILE_TRAIL_COLOR = (55, 170, 230)
 ENEMY_COLOR = (255, 60, 60)
@@ -164,6 +166,34 @@ def draw_game(screen, game_state):
         server_rect.center = server_center
         pygame.draw.rect(screen, SERVER_COLOR, server_rect)
 
+        health_ratio = 0
+        if game_state.max_server_integrity > 0:
+            health_ratio = max(
+                0,
+                min(
+                    game_state.server_integrity / game_state.max_server_integrity,
+                    1,
+                ),
+            )
+        bar_width = max(16, int(tile_size * 0.72))
+        bar_height = max(4, int(tile_size * 0.09))
+        health_bar = pygame.Rect(0, 0, bar_width, bar_height)
+        health_bar.midbottom = (
+            server_center[0],
+            server_center[1] - server_size // 2 - 4,
+        )
+        pygame.draw.rect(screen, SERVER_HEALTH_BACKGROUND, health_bar)
+        fill_width = round((bar_width - 2) * health_ratio)
+        if fill_width:
+            fill_rect = pygame.Rect(
+                health_bar.left + 1,
+                health_bar.top + 1,
+                fill_width,
+                health_bar.height - 2,
+            )
+            pygame.draw.rect(screen, SERVER_HEALTH_COLOR, fill_rect)
+        pygame.draw.rect(screen, GRID_LINE, health_bar, 1)
+
     for tower in game_state.towers:
         center = _tile_center(tower.grid_position, left, top, tile_size)
         size = max(8, int(tile_size * 0.42))
@@ -290,7 +320,10 @@ def draw_game(screen, game_state):
             else f"Wave: {game_state.wave_number}/{game_state.total_waves}     "
         )
         + f"Bandwidth: {game_state.bandwidth}     "
-        + f"Server: {game_state.server_integrity}"
+        + (
+            f"Server: {game_state.server_integrity}/"
+            f"{game_state.max_server_integrity}"
+        )
     )
     if game_state.status in ("won", "lost"):
         if game_state.hard_mode_unlocked:

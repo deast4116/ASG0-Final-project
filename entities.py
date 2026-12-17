@@ -96,6 +96,7 @@ class GameState:
         self.towers = []
         self.projectiles = []
         self.server_integrity = server_integrity
+        self.max_server_integrity = server_integrity
         self.bandwidth = bandwidth
         self.update_timer = 0
         self.pending_enemies = []
